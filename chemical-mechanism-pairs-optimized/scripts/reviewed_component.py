@@ -4,7 +4,7 @@ No approved matrix is copied onto a new geometry; ILP is always solved again.
 import copy,json,hashlib
 from pathlib import Path
 from rdkit import Chem
-from lewis_adapter_radical_v1 import build_endpoint_be
+from reviewed_lewis_adapter import build_endpoint_be
 
 def geom(sy,xyz):return hashlib.sha256('\n'.join(s+' '+' '.join(f'{v:.8f}'for v in row)for s,row in zip(sy,xyz)).encode()).hexdigest()
 

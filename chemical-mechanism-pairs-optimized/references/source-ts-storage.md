@@ -2,9 +2,8 @@
 
 ## Scope and scientific boundary
 
-This is the required contract for **new optimized-workflow releases**. Historical
-Houk endpoint-only datasets and their bound exporters/validators stay unchanged.
-An edit to this skill neither migrates data nor restarts paper processing.
+This is the current optimized-workflow release contract. Editing the skill does
+not migrate existing datasets or restart paper processing.
 
 Preserve every actually extracted TS occurrence in the release's scope, including
 TS associated with nonadmitted candidates, partial tables and conflicting source
@@ -189,23 +188,3 @@ arrays must match the corresponding current reviewed channel in full precision;
 rounded geometry hashes alone are insufficient. Preserve the TS native atom
 order. Resolve a differing endpoint order only through an explicit reviewed
 permutation; unknown TS atom maps stay unknown.
-
-The final report is one actual validation result, with counts and source/label
-checks. The paper owner records the source-review conclusion and start/end time
-in a concise task result, not separate ACK/lease/signature files. Do not overwrite
-existing LMDBs or resume stopped work. Old `ts_release_v1/v2` tools remain only
-for their previously bound results, never as prerequisites for this workflow.
-
-## Real-data check
-
-Houk 129 passed this direct flow with **1 pair and 62 extracted TS**, including
-1 associated complete 53-atom TS and 61 candidate-only audit TS. The 96 candidate
-records retain 95 nonadmission outcomes. Independent comparison verified original
-R/P payloads, all TS coordinates by explicit source occurrence and reciprocal
-links. This is a structure replay; it does not newly certify all 95 candidates,
-run quantum optimization or establish an IRC. Its counts/model are not defaults.
-
-The direct-run outputs are under
-`Houk_processed/_validation/Houk_129_streamlined_20261023_v001/`:
-`validation.json` and `independent_readback.json`. They document real checks and
-are not source evidence or an approval template for another paper.

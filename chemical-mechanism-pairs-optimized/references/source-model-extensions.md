@@ -1,37 +1,19 @@
-# Reviewed source-model extensions (production v3)
+# Reviewed source-model extensions
 
-Read this when a source-supported radical, formal metal state, no-TS electron
-transfer or incomplete TS with a demonstrably inactive spectator exceeds a legacy
-adapter. These are representation capabilities, not automatic source approval.
-Preserve full raw coverage and source occurrence identity. Use v3 for new work;
-keep v1/v2 and existing release-bound helpers unchanged.
+Read this for source-supported radicals, formal metal states, no-TS electron
+transfer or a partial local TS with an explicitly inactive spectator. These
+capabilities do not supply source approval.
 
-## Invocation and boundaries
+## Current interface
 
-Run `scripts/production_v3/run_reviewed_workflow.py CONFIG.json` after source review.
-It uses the bundled versioned engine and the usual endpoint/candidate/gate schema.
-Config requires `output`, `endpoints`, `candidates`, `gates`, `exclusions` and an
-operational `xtb_executable`; optional `physical_cache`, `metrics`, `workers=0`
-and `timeout_s=600` retain the optimized execution rules. Its default helper and
-engine are in its own directory. For an immutable run-local compiler, copy the
-complete `production_v3` directory, including its two parameter JSON files, and
-invoke that copy's runner. Never switch helper bundles inside one interpreter.
-
-The runner stages source BE, mapping and pair-specific freezes before quantum
-work, then strictly merges, exports a legacy R/P-only intermediate, validates in a new process, writes
-per-candidate dispositions, and cleans completed owned scratch. A valid subset is
-reported with non-admission reasons and `all_reviewed_candidates_admitted=false`;
-it is not a full-paper coverage verdict. Identify all paper-level source holds
-and relations upstream and reconcile them with these actual keys. New final
-releases also need a versioned TS/label assembler and readback validator under
-[source TS storage](source-ts-storage.md); stock v3 alone does not provide it.
-
-The v3 source-only diagnostics are `production_v3/source_matrix_screen.py` and
-`production_v3/validate_source_matrices.py`. They recognize reviewed radical
-models but never enroll pairs or turn matrix feasibility into source approval.
-An unreviewed radical site or missing source model remains a specific review item.
-Do not route a supported radical to the legacy screen and report its old rejection
-as a current fundamental limitation.
+Use `scripts/production_pairs.py stage` and `run` with the
+[production inputs](production-enrollment.md). `reviewed_component.py` rebuilds
+the declared model through `reviewed_lewis_adapter.py`. Ordinary and reviewed
+adapters use the single current engine and data in `scripts/lewis_engine/`.
+Source-only diagnostics use `scripts/source_matrix_screen.py` and
+`validate_source_matrices.py`. No helper snapshot or paper archive is required.
+After qualification, assemble the current R/P/TS/candidate bundle, export it and
+perform one final independent readback under [source TS storage](source-ts-storage.md).
 
 ## Localized C/S monoradicals
 
@@ -98,7 +80,7 @@ reference and derived geometry hash; never label the derived geometry published
 or copy the old B onto it. Preserve all usual connectivity, H parentage, stereo,
 full B/mask/OS/CBC, convergence and exact fixed-position checks.
 
-The new source-model arguments bypass the legacy shared Lewis cache. Do not reuse
+The new source-model arguments bypass the ordinary shared Lewis cache. Do not reuse
 a key that omits radical site, source OS or electronic-model/helper inputs. Exact
 quantum sharing remains allowed only after each context's full matrix/mapping/
 freeze checks and identical physical inputs.
@@ -165,6 +147,8 @@ Missing metal-containing R/P with fully resolved source models follow
 [constructed endpoint qualification](constructed-reactant-endpoints.md); actual
 R/TS-derived P retains its [existing workflow](constructed-product-endpoints.md).
 Reported TS images/barriers without Cartesian data can use explicit source
-no-TS-coordinate gates when the elementary connection is resolved. These origins
-require separately versioned adapters, not fake native/free-fragment evidence.
-The executed Houk adapter does not make stock v3 a generic constructed-R/P runner.
+no-TS-coordinate gates when the elementary connection is resolved. Retain
+reported-TS evidence and truthful coordinate absence. Constructed metal R/P need
+a scoped implementation of their qualification contract; the bundled fragment
+constructor handles free zero-metal participants only. Do not forge native
+coordinate evidence or infer that a documented extension has been implemented.

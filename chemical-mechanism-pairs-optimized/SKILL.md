@@ -23,7 +23,7 @@ owned work when requested, preserve results and resume only on user instruction.
 ## Runtime
 
 Install Python dependencies from `requirements.txt` in this skill directory.
-The standard Lewis engine and both required JSON data files are bundled under
+The current Lewis engine and both required JSON data files are bundled under
 `scripts/lewis_engine/`; adapters resolve them relative to their own files.
 Use `--engine` / `engine_path` only to intentionally select another engine.
 For geometry work, supply a working xTB through `XTB_EXECUTABLE`, PATH, or
@@ -32,8 +32,7 @@ For geometry work, supply a working xTB through `XTB_EXECUTABLE`, PATH, or
 ## Scientific requirements
 
 Read [scientific workflow](references/scientific-workflow.md) for source/model
-rules and the relevant specialist references as needed; its historical command
-interfaces do not impose old-format or old-path requirements on this workflow.
+rules and the relevant specialist references as needed.
 
 - Review the actual source event, explicit atoms/H, units, charge/spin and bonding.
   Keep native atom order and evidence. Mark missing facts and assumptions; do not
@@ -79,8 +78,6 @@ The direct input and commands are in [source TS storage](references/source-ts-st
 Acceptance concerns atoms, coordinates, units, state/BE data and source-event
 links, not JSON formatting, compression, tool location or historical paths.
 Do not reconstruct old assignments, projection LMDBs, compiler trees or archives.
-Old `ts_release_v1/v2` and other release-bound helpers stay unchanged for existing
-results; they are not the default entry point.
 
 Coordinate arrays must equal their current reviewed references in the declared
 order. If numbering differs, use an explicit reviewed permutation; never guess a
@@ -92,7 +89,7 @@ qualification. Keep source/model/calculation decisions with their evidence;
 reuse valid decisions when inputs are unchanged. Do not turn metadata changes
 or missing historical files into chemical failures.
 
-Use the existing parser/production APIs when those stages are needed. Exact-input
+Use `scripts/parse_materials.py` for raw extraction and `scripts/production_pairs.py`
+for source-gated calculation stages when needed; see [production inputs](references/production-enrollment.md). Exact-input
 numerical caches may be shared after source approval; cache hits never transfer
-another paper's source judgment. Historical calculation adapters are conditional
-implementation references, not additional universal release gates.
+another paper's source judgment. The current tools have no dependency on old release layouts or archive paths.

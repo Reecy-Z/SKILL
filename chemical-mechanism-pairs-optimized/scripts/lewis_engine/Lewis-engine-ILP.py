@@ -3,7 +3,9 @@
 
 Integer linear programming assigns bond orders, lone pairs, formal charges,
 and metal oxidation states from Cartesian coordinates, then reports CBC
-ligand classes and SMILES.
+ligand classes and SMILES. The current engine also accepts explicit reviewed
+C/S monoradical sites and source-fixed metal oxidation states; default calls
+retain the original closed-shell model.
 """
 
 from __future__ import annotations
@@ -3266,6 +3268,8 @@ def build_bond_order_ilp(
     aromatic_huckel_n=None,
     ml_distance_class_weight=None,
     remote_c_lp_violation_weight=None,
+    unpaired_electrons_by_atom=None,
+    fixed_metal_oxidation_states=None,
 ):
     """Build the Lewis bond-order PuLP model without solving.
 
@@ -3284,6 +3288,10 @@ def build_bond_order_ilp(
     prob = pulp.LpProblem("BondOrderAssignmentAromatic", pulp.LpMinimize)
 
     atom_el = {i: el for i, el, *_ in atoms}
+    radical_e = {int(k): int(v) for k, v in (unpaired_electrons_by_atom or {}).items()}
+    for atom_id, count in radical_e.items():
+        if atom_id not in atom_el or atom_el[atom_id] not in ("C", "S") or count != 1:
+            raise ValueError("Reviewed radical extension supports one electron on specified C/S atoms")
 
     ilp_edges = [t for t in edges if not _is_tm_nm_edge(t[2], t[3])]
     tm_nm_keys = []
@@ -3460,8 +3468,12 @@ def build_bond_order_ilp(
             oct_target = 8 + 2 * y10 + 4 * y12 + 6 * y14
         else:
             oct_target = 2 if el in ("H", "Li") else 8
-        local_e = 2 * lp[i] + 2 * bond_sum
-        assigned_e = 2 * lp[i] + bond_sum
+        # A source-localized monoradical has one counted nonbonding electron
+        # and a seven-electron valence shell (rather than an enforced octet).
+        radical_count = radical_e.get(i, 0)
+        oct_target = oct_target - radical_count
+        local_e = 2 * lp[i] + radical_count + 2 * bond_sum
+        assigned_e = 2 * lp[i] + radical_count + bond_sum
         prob += local_e - oct_target == oct_plus[i] - oct_minus[i]
         if ILP_HARD_OCTET:
             prob += oct_plus[i] == 0
@@ -3685,6 +3697,11 @@ def build_bond_order_ilp(
             aromatic_dev_terms.append(dev_p + dev_m)
 
     tm_ox_vars = _tm_oxidation_ilp_vars(prob, atoms, use_discrete_states=True)
+    for atom_id, oxidation_state in (fixed_metal_oxidation_states or {}).items():
+        atom_id, oxidation_state = int(atom_id), int(oxidation_state)
+        if atom_id not in tm_ox_vars:
+            raise ValueError("Source oxidation-state constraint must name a metal atom")
+        prob += tm_ox_vars[atom_id] == oxidation_state
     sigma_cov_ml_all = (
         pulp.lpSum(b_tm[k] for k in tm_nm_keys) if tm_nm_keys else 0
     )
@@ -3846,6 +3863,8 @@ def solve_bond_orders(
     aromatic_huckel_n=None,
     ml_distance_class_weight=None,
     remote_c_lp_violation_weight=None,
+    unpaired_electrons_by_atom=None,
+    fixed_metal_oxidation_states=None,
     solve_time_limit_sec=SOLVE_BOND_ORDERS_CBC_TIME_LIMIT_SEC,
 ):
     prob, ctx = build_bond_order_ilp(
@@ -3858,6 +3877,8 @@ def solve_bond_orders(
         aromatic_huckel_n=aromatic_huckel_n,
         ml_distance_class_weight=ml_distance_class_weight,
         remote_c_lp_violation_weight=remote_c_lp_violation_weight,
+        unpaired_electrons_by_atom=unpaired_electrons_by_atom,
+        fixed_metal_oxidation_states=fixed_metal_oxidation_states,
     )
     ilp_edges = ctx["ilp_edges"]
     tm_nm_keys = ctx["tm_nm_keys"]
@@ -4408,6 +4429,7 @@ def build_tmc_be(
     charge,
     *,
     cbc_interaction_records,
+    unpaired_electrons_by_atom=None,
 ):
     """Build the CBC-informed, electron-number TMC-BE representation.
 
@@ -4457,7 +4479,10 @@ def build_tmc_be(
             matrix[pos][pos] = d_count
             d_counts[pos] = d_count
         else:
-            matrix[pos][pos] = 2 * int(lp_out.get(atom_id, 0))
+            radical_count = int((unpaired_electrons_by_atom or {}).get(atom_id, 0))
+            if radical_count not in (0, 1) or (radical_count and symbol not in ("C", "S")):
+                raise ValueError("Unsupported nonmetal radical declaration")
+            matrix[pos][pos] = 2 * int(lp_out.get(atom_id, 0)) + radical_count
         count_mask[pos][pos] = 1
 
 

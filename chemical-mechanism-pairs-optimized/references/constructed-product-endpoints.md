@@ -122,22 +122,12 @@ counts separately. Reconcile each attempted construction and non-admission with
 the actual LMDB keys. Preserve ambiguous inference, failed construction/optimization
 and changed-bonding reasons separately; an unattempted calculation is not a failure.
 
-## Versioned handoff and existing helper boundary
+## Implementation boundary
 
 The installed `fragment_construction.py` generates zero-metal free participants.
-Stock v1/v2/v3 structure gates recognize that existing construction origin and
-otherwise expect native coordinate-source evidence. They do not implement this
-constructed-metal-P contract. A separately versioned, executed R/P adapter is
-documented in [constructed reactants](constructed-reactant-endpoints.md); it is
-paper-scoped rather than a bundled generic implementation. Do not reuse a fake
-PDF coordinate record or the SMILES-fragment origin to make those gates accept P.
-
-For an executing paper run, preserve its compiler bundle first and implement the
-scoped construction provenance, expected-model gate and export/readback handling
-in a separately versioned helper/adapter. Keep its admission checks and schemas
-explicit, with positive construction/optimization/readback controls and negative
-changed-graph/source-binding cases. A legacy adapter rejection is an encoding
-task, not a scientific missing-P exclusion. A documentation update does not claim
-that these numerical/helper changes have already been implemented. Existing
-released LMDBs and bound helper bytes stay immutable; rebuild only into a new
-version when a paper is actually requested for reprocessing.
+Constructed metal P requires an implementation of the explicit provenance,
+expected-model, actual qualification and export/readback contract above. Do not
+forge published P evidence or use a free-fragment origin for a metal complex.
+Verify positive construction/optimization/readback and negative source-binding
+and changed-graph cases. A missing implementation is an engineering task, not
+proof that a source-resolved P is scientifically ineligible.

@@ -24,18 +24,11 @@ def run(root):
     exocc={n['occurrence_id'] for x in excluded for n in x['native_occurrences']}
     assert set(index)|{x['native_occurrence_id'] for x in skipped}==set(es)
     assert not (set(index)&{x['native_occurrence_id'] for x in skipped})
+    from workflow_cache import solver_environment
+    assert manifest['bindings']['solver_environment']==solver_environment()
     helper_bindings=manifest['bindings']['file_sha256']
     for path,expected in helper_bindings.items():assert sha(path)==expected
-    enginepath=manifest['bindings'].get('engine_path')
-    if enginepath is None:
-        # Legacy receipts did not expose an engine_path field; retrieve the
-        # actual declared engine from a successful receipt, never a local default.
-        enginepaths={json.loads(Path(item['path']).read_text())['result'].get('engine_path')
-                     for item in index.values() if item.get('status')=='ok'}
-        enginepaths.discard(None)
-        if len(enginepaths)!=1:
-            raise ValueError('Exactly one bound actual Lewis engine is required')
-        enginepath=enginepaths.pop()
+    enginepath=manifest['bindings']['engine_path']
     if enginepath not in helper_bindings:
         raise ValueError('Actual engine path is not hash-bound')
     spec=importlib.util.spec_from_file_location('matrix_screen_independent_engine',enginepath)
@@ -43,11 +36,16 @@ def run(root):
     with contextlib.redirect_stdout(io.StringIO()),contextlib.redirect_stderr(io.StringIO()):spec.loader.exec_module(engine)
     totals=collections.Counter();errors=collections.Counter();sourcegates=collections.Counter();sizes=0
     for sid,item in index.items():
-        e=es[sid];assert sid not in exocc and not exids&set(e['source']['original_structure_ids'])
+        e=es[sid];assert sid not in exocc and not exids&set(e['source'].get('original_structure_ids',[]))
         r=json.loads(Path(item['path']).read_text());req=r['request'];result=r['result']
         assert digest(req)==item['request_sha256']==r['request_sha256']
-        assert req['native_occurrence_id']==sid==req['source_parent_id']
-        for key in ('source_sha256','geometry_sha256','locator_sha256'):assert req[key]==e['source'][key]
+        assert req['native_occurrence_id']==sid
+        assert req['source_parent_id']==e['source']['source_parent_id']
+        for key in ('source_sha256','geometry_sha256'):assert req[key]==e['source'][key]
+        from source_matrix_screen import source_locator_hash
+        assert req['locator_sha256']==source_locator_hash(e['source'])
+        assert req.get('reviewed_electronic_model')==e.get('reviewed_electronic_model')
+        assert req.get('source_identity_SMILES')==e.get('source_identity_SMILES')
         assert req['symbols']==e['symbols'] and req['coordinates_angstrom']==e['source_coordinates_angstrom']
         assert req['total_charge']==e['state']['total_charge'] and req['multiplicity']==e['state']['multiplicity']
         assert req['engine_and_helper_bindings']==manifest['bindings']
@@ -70,6 +68,7 @@ def run(root):
         actual=sum(B[i][j]*mask[i][j] for i in range(n) for j in range(n))
         assert actual==expected==result['electron_counts']['weighted_matrix_electrons']
         assert expected==result['electron_counts']['target_valence_electrons']
+        assert be['radical_electrons']==[B[i][i]%2 if symbol not in engine.TM_SET else 0 for i,symbol in enumerate(req['symbols'])]
     assert totals==progress['status_counts']
     assert not list((root/'scratch').glob('*'))
     output={'passed':True,'native_receipts_read':len(index),'successful_matrices_verified':totals['ok'],

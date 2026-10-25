@@ -53,6 +53,13 @@ def checked_be(be, symbols, charge):
     if 'Q' in be: require(be['Q'] == charge, 'electronic_identity_charge_metadata')
     require(isinstance(be.get('OS'), list) and len(be['OS']) == n, 'electronic_identity_OS_missing_or_incomplete')
     require(isinstance(be.get('CBC'), list), 'electronic_identity_CBC_missing')
+    radicals=be.get('radical_electrons')
+    expected=[int(b[i,i])%2 if symbol not in mp.TM else 0 for i,symbol in enumerate(symbols)]
+    if radicals is not None:
+        require(isinstance(radicals,list) and len(radicals)==n and all(type(v)is int and v in (0,1) for v in radicals), 'electronic_identity_radical_annotation_shape')
+        require(radicals==expected,'electronic_identity_radical_annotation_mismatch')
+    elif any(expected):
+        require(False,'electronic_identity_radical_annotation_missing')
     return b, m
 
 

@@ -2,19 +2,19 @@
 from pathlib import Path
 import os,subprocess,sys,unittest
 
-V3=Path(__file__).resolve().parents[1]/'scripts/production_v3'
+CURRENT=Path(__file__).resolve().parents[1]/'scripts'
 
-class V3ProcessTests(unittest.TestCase):
+class ReviewedModelProcessTests(unittest.TestCase):
     def test_source_model_and_scope_regressions_in_fresh_process(self):
         env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1','OMP_NUM_THREADS':'1','OPENBLAS_NUM_THREADS':'1'}
-        result=subprocess.run([sys.executable,str(Path(__file__).resolve()),'--v3-worker'],env=env,text=True,capture_output=True,timeout=180)
+        result=subprocess.run([sys.executable,str(Path(__file__).resolve()),'--worker'],env=env,text=True,capture_output=True,timeout=180)
         self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)
         self.assertIn('OK',result.stderr)
 
-if __name__=='__main__' and sys.argv[1:]==['--v3-worker']:
-    sys.path.insert(0,str(V3))
+if __name__=='__main__' and sys.argv[1:]==['--worker']:
+    sys.path.insert(0,str(CURRENT))
     import tempfile,copy,json,hashlib
-    from lewis_adapter_radical_v1 import build_endpoint_be
+    from reviewed_lewis_adapter import build_endpoint_be
     from reviewed_component import geom
     import production_pairs as pp
     from electronic_identity import checked_be,ElectronicIdentityError
@@ -24,7 +24,7 @@ if __name__=='__main__' and sys.argv[1:]==['--v3-worker']:
 
     class SourceModelTests(unittest.TestCase):
         def setUp(self):
-            self.tmp=tempfile.TemporaryDirectory(prefix='production-v3-regression-');self.root=Path(self.tmp.name)
+            self.tmp=tempfile.TemporaryDirectory(prefix='reviewed-model-regression-');self.root=Path(self.tmp.name)
             self.doc=self.root/'fixture.txt';self.doc.write_text('Fixture-only identities/states; not a literature approval.')
             self.ev={'path':str(self.doc),'sha256':hashlib.sha256(self.doc.read_bytes()).hexdigest(),'locator':'fixture identity/state specification','claim':'Unit-test formal identities only'}
             self.cs=['C','H','H','H'];self.cx=[[0,0,0],[1.08,0,0],[-.54,.9353,0],[-.54,-.9353,0]]
@@ -78,18 +78,15 @@ if __name__=='__main__' and sys.argv[1:]==['--v3-worker']:
             with self.assertRaisesRegex(pp.GateError,'participation'):pp.verify_spectator_exemption(c,es,bad)
             perm=list(range(9));perm[1],perm[2]=perm[2],perm[1]
             with self.assertRaisesRegex(pp.GateError,'native_mapping'):pp.verify_spectator_mapping(c,es,perm)
-        def test_runner_exports_truthful_non_admission_instead_of_unexplained_drop(self):
-            xtb=Path(sys.executable).parent/'xtb'
-            if not xtb.is_file():self.skipTest('Installed xTB required for workflow entrypoint check')
+        def test_stage_preserves_blocked_candidate_and_reason(self):
             endpoints=self.root/'endpoints.json';candidates=self.root/'candidates.json';gates=self.root/'gates.json';exclusions=self.root/'exclusions.json'
-            endpoints.write_text('{}');exclusions.write_text('[]')
+            endpoints.write_text('{}');exclusions.write_text('{}')
             candidate={'pair_id':'blocked-ET','source_step_class':'electron_transfer','transition_state_availability':'not_reported','reactant_ids':[],'product_ids':[]}
             candidates.write_text(json.dumps([candidate]));gates.write_text(json.dumps({'schema_version':2,'endpoints':{},'transition_states':{},'pairs':{'blocked-ET':{'source_link_verified':True,'evidence':[self.ev],'source_elementary_step_verified':False}}}))
-            config={'output':str(self.root/'workflow'),'endpoints':str(endpoints),'candidates':str(candidates),'gates':str(gates),'exclusions':str(exclusions),'xtb_executable':str(xtb)};file=self.root/'config.json';file.write_text(json.dumps(config))
-            result=subprocess.run([sys.executable,str(V3/'run_reviewed_workflow.py'),str(file)],text=True,capture_output=True,timeout=45)
+            result=subprocess.run([sys.executable,str(CURRENT/'production_pairs.py'),'stage','--endpoints',str(endpoints),'--candidates',str(candidates),'--gates',str(gates),'--output',str(self.root/'stage')],text=True,capture_output=True,timeout=45)
             self.assertEqual(result.returncode,0,result.stdout+result.stderr)
-            report=json.loads((self.root/'workflow/reviewed_workflow_result.json').read_text());self.assertEqual(report['accepted_pairs'],0);self.assertEqual(report['not_admitted'],1);self.assertFalse(report['all_reviewed_candidates_admitted'])
-            receipt=json.loads(Path(report['dispositions']).read_text())['candidates'][0];self.assertEqual(receipt['disposition'],'reviewed_not_admitted');self.assertIsNone(receipt['LMDB_key']);self.assertIn('elementary_step',receipt['reasons'][0]['reason'])
+            rows=json.loads((self.root/'stage/source_stage_review_queue.json').read_text())
+            self.assertEqual(len(rows),1);self.assertEqual(rows[0]['pair_id'],'blocked-ET');self.assertIn('elementary_step',rows[0]['reason'])
         def test_no_TS_electron_transfer_still_needs_elementary_source_proof(self):
             # Exercise the no-TS decision before any endpoint or quantum work.
             c={'pair_id':'ET','source_step_class':'electron_transfer','transition_state_availability':'not_reported','reactant_ids':[],'product_ids':[]};g={'pairs':{'ET':{'source_link_verified':True,'evidence':[self.ev],'source_elementary_step_verified':False}}}

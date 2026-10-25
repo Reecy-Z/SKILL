@@ -33,7 +33,7 @@ class MatrixScreenTests(unittest.TestCase):
     def test_multinuclear_held(self):
         self.assertIsNotNone(s.skip_reason(endpoint(symbols=('Ni','Ni'),metal=2),set(),set()))
     def test_organic_open_shell_unsupported_and_h2_allowed(self):
-        self.assertEqual(s.skip_reason(endpoint(symbols=('C',),metal=0,m=3),set(),set()),'organic_adapter_unsupported_open_shell_component')
+        self.assertEqual(s.skip_reason(endpoint(symbols=('C',),metal=0,m=3),set(),set()),'organic_radical_source_model_missing')
         self.assertIsNone(s.skip_reason(endpoint(symbols=('H','H'),metal=0),set(),set()))
     def test_cache_key_binds_qM_native_state_and_helpers(self):
         a=s.request_for(endpoint(),{'engine':'a'});b=s.request_for(endpoint(m=3),{'engine':'a'})

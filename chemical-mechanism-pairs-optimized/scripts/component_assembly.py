@@ -188,7 +188,8 @@ def _combined_state(components: list[dict], supplied: dict | None) -> dict:
         # This is the user's Houk missing-state policy, never a spin prediction.
         m, ma = 1, "user_policy_default"
         coupling = "unassigned_multiple_open_shell_component_coupling"
-        assumptions.append("aggregate_singlet_when_spin_coupling_unassigned")
+        if supplied is None or "multiplicity" not in supplied:
+            assumptions.append("aggregate_singlet_when_spin_coupling_unassigned")
     result = dict(total_charge=q, multiplicity=m, charge_assignment=qa,
                   multiplicity_assignment=ma, assumptions=assumptions,
                   evidence={"charge": [copy.deepcopy(s.get("evidence", {}).get("charge")) for s in states],

@@ -2,15 +2,10 @@
 
 ## Reference and scope
 
-Use `reaction-step-taxonomy.json`. Its enum values match the reaction annotations
-of the Houk V2 total-pair dataset. The reference molecular release is
-`Houk_processed/_training/Houk_001_188_one_R_one_P_20261020_v002/release/pairs.lmdb`;
-its 1,633 records are annotated in
-`Houk_001_188_one_R_one_P_labeled_20261020_v003/release/pairs.lmdb` through the
-separate named DB `reaction_labels`. V2 itself has no such named DB. This is a
-schema/taxonomy reference, not permission to copy another paper's chemistry,
-coordinates, evidence or approval. The bundled taxonomy is usable without these
-local datasets. Read old LMDBs with `readonly=True, lock=False, create=False`.
+Use the bundled `reaction-step-taxonomy.json` for the supported fine step names.
+Its vocabulary follows the source-reviewed Houk taxonomy; no previous dataset
+or local release is required. A taxonomy never supplies another paper's
+chemistry, evidence or source approval.
 
 Label every extracted candidate by exact `paper_id`/`pair_id`, including failed,
 superseded and source-unresolved candidates. Do this alongside source census and
@@ -118,14 +113,11 @@ fine elementary label view, with all original candidate records retained.
 
 ## Storage and final checks
 
-For a **new versioned labeled release**, preserve the validated R/P structure data
-and add `reaction_labels` using identical pair keys, zlib-compressed UTF-8 JSON.
-New full releases also implement [source TS storage](source-ts-storage.md); its
-new pair schema/TS links change the enclosing pair bytes. Only an explicitly
-annotation-only historical migration preserves the entire old `pairs` values. Keep the
-route-selection DB `labels` distinct. If production key names change, remap labels
-explicitly and preserve original IDs/provenance. Keep evidence and taxonomy in
-bound release metadata/files. Never silently drop labels in merge/export.
+Final releases preserve validated R/P structure data and add `reaction_labels`
+using identical pair keys, zlib-compressed UTF-8 JSON, plus the actual TS and
+reciprocal links under [source TS storage](source-ts-storage.md). If keys change,
+remap explicitly while preserving original IDs/provenance. Keep evidence and
+taxonomy bound to the release. Never drop labels during merge/export.
 
 Use `scripts/structure_release/` and the current input contract in
 [source TS storage](source-ts-storage.md). The final validator checks embedded
@@ -134,7 +126,7 @@ No legacy assignment or archived file layout is required. Optional standalone
 annotation checks below are for development/diagnosis, not another mandatory
 release pass. Stopped batches remain stopped.
 
-Run the annotation validator for all candidate IDs, then for the admitted keys:
+For targeted annotation diagnosis, the standalone commands are:
 
 ```text
 python scripts/validate_reaction_labels.py --labels reaction_labels.json --pair-ids candidate_ids.json

@@ -1,49 +1,39 @@
-# Source-manifest handoff
+# Source-reviewed inputs
 
-The batch compiler consumes reviewed source geometry/path manifests. It does not discover elementary reactions by taking adjacent coordinate blocks. For a new corpus, first run `parse_materials.py` on the unfamiliar raw files, without any previous coordinate database, and follow [raw-material extraction](raw-material-extraction.md). Inspect its issues and source locators, use `source_pages.py` and raw Office/image evidence for the source-structure/state/reaction reviews, then construct the following separately reviewed source records. Import an equivalent already-reviewed release only when that import is intended.
+Start from actual article/SI/supporting materials. `parse_materials.py` produces
+unreviewed native coordinate candidates; it does not assign elementary edges or
+certify identity. Preserve literal titles, source file hashes, physical pages/
+locators, units, native atom order and extraction uncertainty.
 
-The parser's own `index.json` has `review_status=unreviewed_extraction`, `production_ready=false` and pending source-identity/endpoint reviews. It is a coverage and review handoff, not an accepted compiler input. Its directory/paper hints are provisional; assign actual paper identifiers, DOI/title and source-relative names from the supplied materials during review. Preserve native source/geometry hashes, locators and the unreviewed inventory. No old `_DFT_mechanisms` directory is required to start a new collection.
+For calculations, create endpoint, candidate and gate manifests following
+[production enrollment](production-enrollment.md). Endpoints bind a specific
+source occurrence, full explicit-H model, q/M with assignment origins, source
+geometry and reviewed source BE. Candidates bind the actual elementary edge and
+its complete R/P component inventories, real TS or explicit geometry absence,
+specific step label and exact source evidence. Gates bind identity/state/OSS,
+atom mapping and source-BE approval to those exact inputs.
 
-Place immutable source releases in CORPUS/_DFT_mechanisms/main_path_only/index.json, with papers[]; each paper has paper_id, title, DOI, year, source_audit[] and structures[]. Each source_audit record gives source (a filename relative to CORPUS/paper_id, or archive::member) and source_sha256. Each structure gives sequence (integer), original_label, role R/INT/TS/P/CAT/REAGENT/MECP, atom_count, output_file (relative to release), source_name/source_sha256, source_parent_id, source locator/pages, geometry_sha256, coordinate_validation, total_charge/multiplicity or null, and their assignments/evidence. Geometry hash is SHA256 of newline-joined `symbol x:.8f y:.8f z:.8f` in original XYZ order, with no final newline.
+Do not bootstrap a principal-path archive, infer edges from coordinate ordering,
+or treat a previous paper's finding as this paper's source judgment. Coincident
+XYZ with distinct titles/pages remain distinct occurrences. Cross-paper
+coordinate reuse, when explicitly intended, retains the donor paper's source
+identity plus target-paper evidence for its participant role.
 
-Every released XYZ and geometry used by the compiler is Cartesian Å, and `geometry_sha256` refers to that normalized geometry in native atom order. Unlabelled conventional chemistry Cartesian tables and XYZ use a recorded Å format-default assumption; absence of a unit declaration alone is not a hold. Explicit recognized non-Å length units must be converted before the release is staged, including native Bohr Turbomole `$coord` sections without `angs`. Retain the literal raw coordinates, raw geometry hash, source unit/assignment evidence and locator, conversion factor and normalized unit in the extraction/source provenance. Preserve these records through source-parent imports and electronic overrides; they are distinct from author-geometry corrections. Unsupported explicit units, contradictory or mixed-unit declarations, and unresolved fractional coordinates block the handoff. See [raw-material extraction](raw-material-extraction.md) for the conversion policy.
+Review charge/state against local evidence, full model and atom-pool conservation;
+see [charge and spin](charge-and-spin-screening.md). Retain missing values and
+user-authorized defaults as such. Source-confirmed OSS or unresolved identity is
+not silently repaired. Source-supported author bonding corrections preserve raw
+and corrected matrices with exact evidence; see [author bonding](author-bonding-model.md).
+Reviewed metal contact overrides bind the atom pair, reference geometry and
+hash-verified source drawing; they do not change global distance cutoffs.
 
-For source-backed TS connections, provide reactant_structure_ids/product_structure_ids, endpoint_status=source_supported, endpoint_review_required=false and actual endpoint_evidence. Multiple endpoint IDs require separate review: they may be joint participants or alternative products. Both full-H composition and source connectivity are checked separately. Also retain the broader original extraction index at CORPUS/_DFT_mechanisms/all/index.json for scope accounting; unreviewed structures never become pairs automatically.
+Construct only resolved models under [constructed R/P](constructed-reactant-endpoints.md)
+or [R/TS-derived P](constructed-product-endpoints.md), with explicit generated
+origins, actual qualification and graph checks. The bundled free-fragment
+constructor cannot masquerade as a generic constructed-metal adapter. Construction
+never creates missing published rows or authorizes TS generation.
 
-An aggregate endpoint list means all IDs in that list belong to the same side of one elementary step. Thus `reactant=[29, HOAc]`, `product=[31, OAc]` yields one pair with equal full atom inventories; `reactant=[33]`, `product=[35, 3]` also yields one pair. Review the source before interpreting a list this way: alternative branches must stay separate. Components may be metal-free, but each complete side must contain exactly one transition-metal atom.
-
-Provide complete explicit-H coordinates and component-specific q/M/evidence for every participant, retaining native provenance wherever published. Authorized [constructed R/P](constructed-reactant-endpoints.md) instead carry qualified constructed references and exact source-inference provenance, with no fictitious native endpoint rows; [actual R/TS-derived P](constructed-product-endpoints.md) retains its specific evidence route. Preserve any explicitly reported whole-pool charge or multiplicity separately, and verify consistency after assembly. The legacy v1 compiler requires a complete mononuclear TS atom inventory. V3 provides the [explicit source-reviewed local-HAA spectator exemption](source-model-extensions.md); other missing or partial TS coordinates need their applicable reviewed extension; subset composition or unchanged endpoint molecules alone cannot establish that omitted atoms are uninvolved spectators.
-
-For a reagent whose native coordinates come from another paper, retain that actual source-parent ID, paper/DOI, PDF SHA256 and coordinate locator. Add evidence from the target paper that establishes the reagent's role and identity. Mark this as cross-paper coordinate reuse; do not relabel the donor paper's geometry as target-paper data. Review any protonation, charge, spin, conformer or model mismatch before use.
-
-Under the user's standing authorization, construct an identity-resolved small free participant when native coordinates are missing; this includes reagents, ligands and solvents, not only acids/bases. Follow [construction and actual optimization](state-and-geometry.md) within the helper's supported chemistry, and do not ask again for each established molecule. `fragment_construction.py` can provide a parent-like initial coordinate record. Retain `provenance=user_authorized_SMILES_constructed_fragment`, `construction_metadata`, current authorization evidence, construction/geometry hashes and null PDF coordinate fields. The target-paper identity/reaction evidence still comes from the real PDF. A generated acetylene, dimethyl ether or acid/base fragment is not a coordinate block extracted from that SI. Its explicit-H composition and state must fit the established participant; actual GFN2 and graph/identity validation are required before acceptance. Do not add an unidentified molecule merely to balance a candidate.
-
-For missing P whose bonding is clear from the paper, reviewed R and associated
-TS, use [constructed product endpoints](constructed-product-endpoints.md),
-including metal complexes. Save the inference/expected-model receipt, actual
-construction and xTB qualification, and independent optimized-bonding comparison.
-Use `user_authorized_R_TS_constructed_product` with `constructed_P=true`; keep
-real paper/R/TS evidence separate from null published-P coordinate provenance.
-Only after qualification stage its explicitly constructed reference BE and the
-ordinary pair mapping/freeze plan through a versioned adapter supporting this
-origin. The existing zero-metal fragment schema does not supply that support.
-For [diagram-defined R/P construction](constructed-reactant-endpoints.md), retain
-`constructed_R` / `constructed_P`, explicit role, qualification/model hashes and
-null native coordinate provenance. A reported TS image with no Cartesian data
-may use explicit no-TS-coordinate gates; retain reported-TS evidence separately.
-
-OUT/reviews/endpoint_decisions.json adds review_status (source_visual_verified/inherited_source_review/pending), endpoint_semantics (single_pair/alternative_products/aggregate_components/pending), candidate_edges, paper_id, ts_sequence and source evidence. A constructed endpoint uses its versioned qualification status (`constructed_product_bonding_verified` for the R/TS P route, or `constructed_endpoint_bonding_verified` for the diagram-defined R/P adapter) only after actual qualification, never `source_visual_verified` for missing rows. A new output directory bootstraps only explicit source-reviewed single-to-single edges from the principal release. Extra native paths are supplied in reviews/extra_path_edges.json as edges[] keyed by reactant/product/TS source-parent IDs with parents{} containing complete native coordinate blocks, actual PDF hashes, inspected diagram evidence and electronic_updates_by_parent. They are not inferred from source labels alone.
-
-Use `charge_resolution.py` to bind interpreted charge evidence to source SHA256, normalized ordered geometry SHA256 and overlapping native-coordinate locators; the article figure has its own independent source SHA/page/figure proof. Its `reviewed_charge_update` preserves raw coordinates/M, recalculates electron count/parity and retains prior flags as history without certifying other gates. For an unreported M screened with spGFN2, retain null `source_multiplicity`, all candidate energies and `computational_assignment` with method/geometry/q provenance. Do not recast the preferred candidate as a published calculation multiplicity. See [charge resolution and spin screening](charge-and-spin-screening.md).
-
-State corrections go in reviews/electronic_overrides.json (a list of exact paper_id/sequence keys, q/M changes, independent charge_assignment/multiplicity_assignment and evidence). Clearly distinguish explicit headers, printed molecular charges, inferred charge balances and user-default absence policies. State assignments used by the new collection do not overwrite the previous source releases. Bonding/TMC-BE corrections follow [the author-model policy](author-bonding-model.md) with their own raw/corrected matrix review; they do not imply changing molecular q/M or using a state-only override field for an unsupported matrix operation.
-
-Independent review batches may add `extra_path_edges_*.json` with the same edges/parents schema. The compiler combines them and rejects conflicting source-parent or edge definitions. `charge_absence_*.json` accepts plain lists with exact paper_id/sequence keys, scoped diagram/header evidence, and independent assignment flags; dictionary summaries are ignored. An inspected absence still leaves q=0 as a user assumption. Evidence with source/source_sha256 is rechecked against the actual PDF. The export summary records all top-level review-manifest hashes.
-
-A reviewed contact missed by an empirical cutoff can be supplied in reviews/metal_adjacency_overrides.json, with overrides_by_endpoint/overrides_by_parent. Require exact atom IDs/elements/reference coordinates and hash-verified original PDF+physical page+visual proof. This may restore a documented contact; it must never relax octet/charge/electron constraints or change a global distance cutoff. Revalidate after optimization with the same exact source shell.
-
-Additional `metal_adjacency_overrides_*.json` batches use the same schema. Conflicting overrides of the same atom pair are rejected. This also repairs a freeze list that omitted a source-drawn donor; frozen-coordinate verification alone cannot detect an initially incomplete shell.
-
-When a native Lewis assignment contradicts the reviewed author bonding model, apply [author-model TMC-BE correction](author-bonding-model.md) by default, preserving raw and corrected representations with source-bound review. Use `reviews/endpoint_review_holds.json` with holds_by_endpoint/holds_by_parent only while correction/encoding is incomplete, source detail remains unresolved or a serious chemical inconsistency is demonstrated; affected pairs remain pending. Record which condition applies, the exact mismatch and inspected PDF evidence. Correct the whole representation: adding a missing donor is insufficient if an extra carbon–metal bond on the same ligand remains unverified. Convergence and electron conservation alone do not certify chemical identity.
-
-If only bare papers are available, extraction/diagram review is still required before invoking the batch compiler. Missing SI, uncertain column order, unresolved model substitutions, ambiguous branches, spin coupling and electron reservoirs remain review outcomes. Missing coordinates of an identity-resolved small free participant can use the standing construction authorization above; continue construction/optimization rather than leave that absence as a final blocker. A missing complex P can use actual R/TS evidence, and missing R/P can use the [source-defined construction route](constructed-reactant-endpoints.md) when their complete models and elementary connection are clear. Unknown identities, unresolved R/P bonding, state or stereochemistry still need source resolution; missing native R coordinates alone is not an exclusion. User-authorized rigid packing is allowed; preserve construction and packing provenance separately from published source evidence.
+After qualification, write the [current release bundle](source-ts-storage.md),
+including every candidate outcome and all real TS, then export directly. Keep
+scientific evidence in that bundle/referenced artifacts without recreating old
+review-directory layouts or projection LMDBs.

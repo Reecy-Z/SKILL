@@ -23,7 +23,7 @@ class HandoffTests(unittest.TestCase):
 
     def test_real_list_evidence_failure_is_caught_before_calculation(self):
         self.one['state']['evidence']=[{'claim':'actual source scoped evidence'}]
-        with patch.object(mp,'run_xtb')as quantum:r=validate_handoff(self.e)
+        with patch('xtb_geometry.run_xtb')as quantum:r=validate_handoff(self.e)
         self.assertFalse(r['passed']);self.assertIn('state_evidence_legacy_container',[x['code']for x in r['errors']]);quantum.assert_not_called()
 
     def test_absent_evidence_and_empty_dict_supported_but_explicit_None_not(self):

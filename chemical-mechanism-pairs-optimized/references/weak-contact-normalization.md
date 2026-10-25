@@ -41,4 +41,9 @@ If an effective matrix is later selected for export, label its provenance `revie
 - An original ligand donor disappearing, switching or changing hapticity is not automatically weak just because its directional mask is zero.
 - A source-described agostic contact must remain part of the intended shell. In paper008/7a the intact C7–H12 sigma donation is explicitly discussed and depicted; it is retained and both participating atoms belong to the source coordination freeze. This differs from a new secondary solvent C–H descriptor introduced during relaxation. A universal removal of metal–H directional entries would erase real source chemistry.
 
-For simple six-carbon Kekule changes, `scripts/review_carbon6_resonance.py` can produce a narrowly checked exact normalization receipt from an already successful native result and hash-bound source-review evidence. It requires unchanged counted adjacency/H parentage, per-atom counted valence totals, diagonals, masks, metal OS and full CBC/donation; each changed connected region must be a complete alternating six-carbon ring. It refuses failed native results and other resonance classes. It does not change a calculation cache or accept a pair; the strict merger must still verify the receipt. Retain literal source/optimized matrices. A failed calculation with an otherwise justifiable contact normalization needs a separate reviewed reassessment, not an overwritten `status=ok`.
+For a proposed resonance normalization, require unchanged counted adjacency,
+H parentage, electron totals, counting masks, metal state and CBC/donation, plus
+source evidence for the exact representation change. Keep literal source and
+optimized matrices and an explicit scoped review. A failed calculation remains
+a failure; a representation normalization does not prove convergence or admit
+a pair automatically.

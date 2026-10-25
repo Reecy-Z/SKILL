@@ -25,7 +25,7 @@ import tempfile
 import time
 
 
-DEFAULT_ENGINE_PATH = Path(__file__).resolve().parent / "Lewis-engine-ILP-radical-v1.py"
+DEFAULT_ENGINE_PATH = Path(__file__).resolve().parent / "lewis_engine" / "Lewis-engine-ILP.py"
 
 
 class AdapterError(ValueError):
@@ -79,7 +79,7 @@ def build_endpoint_be(
     ``workdir`` contains temporary, uniquely named worker scratch directories.
     The caller's input geometry and source repository are never changed.  The
     subprocess uses the current Python interpreter, which must have RDKit and
-    PuLP/CBC installed (the local ``uni`` environment has these dependencies).
+    PuLP/CBC installed.
 
     Freeze indices are supplied in both zero-based and xTB one-based forms.
     The frozen set contains each metal and every atom related to it by either

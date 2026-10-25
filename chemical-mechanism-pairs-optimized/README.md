@@ -60,9 +60,9 @@ scripts/lewis_engine/
 
 适配器通过 `Path(__file__)` 定位内置引擎，引擎按自己的文件位置读取两个 JSON。移动、重命名 SKILL 目录，或从其他工作目录调用，都不需要修改默认路径。需要替换引擎时，仍可使用 `--engine /自定义路径/Lewis-engine-ILP.py` 或 Python 的 `engine_path`。
 
-内置引擎及数据保持原始内容，未修改 Lewis/CBC 科学规则。PuLP 使用经过验证的 3.3.2 版本；CBC 可执行文件由运行环境提供，不复制原电脑的求解器二进制。验证环境为 Python 3.11，支持 Linux/macOS 的 POSIX 运行方式及 Windows WSL；不声称支持原生 Windows。
+内置一份当前 Lewis 引擎与数据，支持标准模型，以及有来源证据约束的 C/S 单自由基与指定金属氧化态。默认闭壳层调用保留原有求解规则。PuLP 使用经过验证的 3.3.2 版本；CBC 可执行文件由运行环境提供，不复制原电脑的求解器二进制。验证环境为 Python 3.11，支持 Linux/macOS 的 POSIX 运行方式及 Windows WSL；不声称支持原生 Windows。
 
-xTB 和文献转换工具仍需要安装。常用 xTB 入口会从 PATH 或当前 Python 环境查找可执行文件，也可通过 `XTB_EXECUTABLE` 或生产命令的 `--xtb-executable` 明确指定；自旋筛查保留用户主目录下已验证的官方 xTB 缓存优先级。其他目录中的历史专用排障脚本不属于通用迁移入口。
+xTB 和文献转换工具仍需要安装。常用 xTB 入口会从 PATH 或当前 Python 环境查找可执行文件，也可通过 `XTB_EXECUTABLE` 或生产命令的 `--xtb-executable` 明确指定；自旋筛查保留用户主目录下已验证的官方 xTB 缓存优先级。
 
 ## 当前默认数据导出流程
 
@@ -95,7 +95,7 @@ chemical-mechanism-pairs-optimized/
 └── tests/         # 已有回归测试
 ```
 
-当前默认发布接口为 `scripts/structure_release/`。已有版本目录的标准 Lewis 适配器也改为查找同一份内置引擎；专用的 radical-v1 引擎仍保留自己的版本化科学规则。
+当前默认发布接口为 `scripts/structure_release/`。解析与计算工具统一位于 `scripts/`；标准适配器与来源审查适配器共用一份相对路径定位的 Lewis 引擎。仅保留当前工具，不包含历史版本目录、旧格式导出器和文献专项排障脚本。
 
 本仓库不包含 Houk/Lin/Lan 论文、LMDB、工作目录中的专项竞争路线审查或图去重脚本，也不包含聊天中的任务状态。`SKILL_CONTENTS.sha256` 可用于核对上传的技能源码；Python 缓存文件未纳入版本控制。
 

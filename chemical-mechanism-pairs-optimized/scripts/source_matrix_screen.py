@@ -43,20 +43,36 @@ def skip_reason(endpoint, excluded_ids, excluded_occurrences):
     try:ne=sum(pt.GetAtomicNumber(s) for s in endpoint['symbols'])-q
     except Exception:return 'unrecognized_element'
     if ne<0 or ne-(m-1)<0 or (ne-(m-1))%2:return 'electron_charge_multiplicity_parity_conflict'
-    if endpoint['metal_count']==0 and m!=1:return 'organic_adapter_unsupported_open_shell_component'
+    if endpoint['metal_count']==0 and m!=1:
+        model=endpoint.get('reviewed_electronic_model')
+        if not model or not model.get('unpaired_electrons_by_atom'):return 'organic_radical_source_model_missing'
+        if q!=0 or m!=2:return 'organic_radical_state_outside_validated_extension'
+        # Actual occurrence/evidence/site checks run inside the adapter.
     return None
+
+
+def source_locator_hash(source):
+    if source.get('locator_sha256'):
+        return source['locator_sha256']
+    locator={key:source[key] for key in ('source_locator','source_locators','locator') if source.get(key)}
+    if not locator:
+        raise ValueError('Native source locator is required for diagnostic binding')
+    return digest(locator)
 
 
 def request_for(e, bindings):
     return {'native_occurrence_id':e['endpoint_id'],'source_parent_id':e['source']['source_parent_id'],
         'source_sha256':e['source']['source_sha256'],'geometry_sha256':e['source']['geometry_sha256'],
-        'locator_sha256':e['source']['locator_sha256'],'symbols':e['symbols'],
+        'locator_sha256':source_locator_hash(e['source']),'symbols':e['symbols'],
         'coordinates_angstrom':e['source_coordinates_angstrom'],'total_charge':e['state']['total_charge'],
         'multiplicity':e['state']['multiplicity'],'state_assignment':e['state'],
         'source_chemical_identity_gate':e.get('source_chemical_identity_gate',False),
         'source_state_review_completed':e.get('source_state_review_completed',False),
         'metal_count':e['metal_count'],'engine_and_helper_bindings':bindings,
-        'purpose':'diagnostic_source_BE_only','production_ready':False}
+        'purpose':'diagnostic_source_BE_only','production_ready':False,
+        'reviewed_electronic_model':e.get('reviewed_electronic_model'),
+        'source_identity_SMILES':e.get('source_identity_SMILES'),
+        'source_expected_CIP':e.get('source_expected_CIP')}
 
 
 def work(item):
@@ -69,9 +85,13 @@ def work(item):
     for path,expected in bindings['file_sha256'].items():
         if sha(path)!=expected:
             raise RuntimeError('Bound engine/helper changed during screen: '+path)
-    func=build_organic_endpoint_be if request['metal_count']==0 else build_endpoint_be
-    result=func(request['symbols'],request['coordinates_angstrom'],request['total_charge'],
-                request['multiplicity'],scratch,engine_path=engine,timeout_s=timeout)
+    from reviewed_component import build_reviewed_component
+    endpoint={'symbols':request['symbols'],'state':request['state_assignment'],
+              'source':{'geometry_sha256':request['geometry_sha256']},
+              'reviewed_electronic_model':request.get('reviewed_electronic_model'),
+              'source_identity_SMILES':request.get('source_identity_SMILES'),
+              'source_expected_CIP':request.get('source_expected_CIP')}
+    result=build_reviewed_component(endpoint,request['coordinates_angstrom'],scratch,engine,timeout,phase='source')
     record={'schema':'diagnostic_source_be_v1','request_sha256':reqsha,'request':request,
             'completed_utc':now(),'result':result,'status':result.get('status','fail'),
             'production_ready':False,'source_identity_inferred_from_solver':False,
@@ -86,7 +106,7 @@ def work(item):
 
 def run(args):
     from batch_resources import auto_worker_count, resource_snapshot
-    from lewis_adapter import DEFAULT_ENGINE_PATH
+    from reviewed_lewis_adapter import DEFAULT_ENGINE_PATH
     out=args.output.resolve();out.mkdir(parents=True,exist_ok=True)
     marker=out/'active.json'
     if marker.exists():
@@ -99,8 +119,10 @@ def run(args):
     excluded_ids={x['original_structure_id'] for x in excluded}
     excluded_occ={n['occurrence_id'] for x in excluded for n in x['native_occurrences']}
     engine=Path(args.engine or DEFAULT_ENGINE_PATH).resolve()
-    helpers=[Path(__file__).resolve(),HELPERS/'lewis_adapter.py',HELPERS/'organic_be.py',engine]
+    helpers=[Path(__file__).resolve(),HELPERS/'lewis_adapter.py',HELPERS/'organic_be.py',HELPERS/'reviewed_lewis_adapter.py',HELPERS/'reviewed_component.py',HELPERS/'workflow_cache.py',engine,engine.parent/'ccdc_covalent_radii.json',engine.parent/'tm_nonmetal_bond_limits.json']
+    from workflow_cache import solver_environment
     bindings={'file_sha256':{str(p):sha(p) for p in helpers},'threads_per_job':1,
+              'solver_environment':solver_environment(),
               'python_executable':sys.executable,'timeout_s':args.timeout,'engine_path':str(engine)}
     tasks=[];index={};skipped=[];cached=0
     for sid,e in sorted(endpoints.items()):

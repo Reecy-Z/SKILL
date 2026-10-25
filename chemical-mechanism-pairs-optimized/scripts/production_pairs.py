@@ -24,9 +24,12 @@ import mechanism_pairs as mp
 from batch_resources import cleanup_calculation_intermediates
 from fragment_construction import CONSTRUCTION_PROVENANCE, validate_constructed_fragment_graph
 from reaction_freeze import source_pool, center_plan, validate_proof, checked_extra
+from reaction_atom_mapping import map_reaction_atoms
 from xtb_geometry import run_xtb
+from reviewed_component import build_reviewed_component
+from reviewed_lewis_adapter import DEFAULT_ENGINE_PATH as REVIEWED_ENGINE_PATH
 
-POLICY = 'source_reviewed_pair_preoptimization_BE_delta_v1'
+POLICY = 'source_reviewed_pair_preoptimization_BE_delta_radicals_v3'
 HERE = Path(__file__).resolve().parent
 
 
@@ -93,6 +96,7 @@ def structure_gate(record, gate, exclusions, *, transition_state=False):
     ne = sum(mp.PT.GetAtomicNumber(s) for s in symbols) - q
     _require(ne >= m - 1 and (ne - (m - 1)) % 2 == 0, 'source_state_electron_parity_conflict')
     if not transition_state:
+        _require(record['state'].get('open_shell_singlet') is not True, 'excluded_open_shell_singlet')
         _require(record['state']['total_charge'] == q and record['state']['multiplicity'] == m, 'state_gate_value_mismatch')
     if constructed:
         _require(src['construction_metadata']['charge'] == q and src['construction_metadata']['multiplicity'] == m, 'constructed_specification_state_mismatch')
@@ -118,7 +122,17 @@ def candidate_gate(candidate, endpoints, gates):
     for eid in candidate['reactant_ids'] + candidate['product_ids']:
         _require(eid in endpoints, 'endpoint_missing:' + eid)
         receipts[eid] = structure_gate(endpoints[eid], gates.get('endpoints', {}).get(eid), gates)
-    ts_receipt = structure_gate(candidate['transition_state'], gates.get('transition_states', {}).get(pid), gates, transition_state=True)
+    ts = candidate.get('transition_state')
+    ts_receipt = None
+    if ts is not None:
+        ts_receipt = structure_gate(ts, gates.get('transition_states', {}).get(pid), gates, transition_state=True)
+    else:
+        _require(candidate.get('transition_state_availability') == 'not_reported', 'missing_TS_not_explicitly_reviewed')
+        _require(gate.get('source_elementary_step_verified') is True, 'no_TS_elementary_step_source_review_missing')
+        _require(gate.get('ts_not_required_for_source_assignment') is True, 'no_TS_source_assignment_unresolved')
+        _require(candidate.get('source_step_class') in ('conformational_interconversion', 'association', 'dissociation', 'proton_transfer', 'bond_reorganization', 'electron_transfer'), 'no_TS_source_step_class_missing')
+        _require(gate.get('source_step_class') == candidate['source_step_class'], 'no_TS_source_step_class_mismatch')
+        verify_evidence(gate.get('no_ts_edge_evidence'), 'no_TS_explicit_elementary_connection_evidence')
     inventories = []
     charges = []
     for side in ('reactant', 'product'):
@@ -128,18 +142,58 @@ def candidate_gate(candidate, endpoints, gates):
         _require(sum(s in mp.TM for s in symbols) == 1, 'excluded_not_mononuclear_endpoint_pool')
         inventories.append(Counter(symbols))
         charges.append(sum(endpoints[eid]['state']['total_charge'] for eid in ids))
-    ts = candidate['transition_state']
-    _require(sum(s in mp.TM for s in ts['symbols']) == 1, 'excluded_not_mononuclear_TS')
-    _require(inventories[0] == inventories[1] == Counter(ts['symbols']), 'whole_source_pool_inventory_mismatch')
-    _require(charges[0] == charges[1] == ts_receipt['total_charge'], 'whole_source_pool_charge_mismatch')
+    _require(inventories[0] == inventories[1], 'whole_source_pool_inventory_mismatch')
+    _require(charges[0] == charges[1], 'whole_source_pool_charge_mismatch')
+    if ts is not None:
+        if candidate.get('reviewed_TS_spectator_exemption'):
+            verify_spectator_exemption(candidate, endpoints, gate)
+            _require(charges[0] == ts_receipt['total_charge'], 'whole_source_pool_charge_mismatch')
+        else:
+            _require(sum(s in mp.TM for s in ts['symbols']) == 1, 'excluded_not_mononuclear_TS')
+            _require(inventories[0] == Counter(ts['symbols']), 'whole_source_pool_inventory_mismatch')
+            _require(charges[0] == ts_receipt['total_charge'], 'whole_source_pool_charge_mismatch')
     return {'endpoint_receipts': receipts, 'transition_state_receipt': ts_receipt,
             'reaction_link_gate_sha256': mp.digest(gate), 'reaction_link_gate': copy.deepcopy(gate)}
+
+
+def verify_spectator_exemption(candidate, endpoints, gate):
+    """Exact source-reviewed FeII spectator; no invented full-pool TS."""
+    review=gate.get('TS_spectator_exemption',{})
+    _require(review.get('reviewed') is True and review.get('TS_omission_is_source_reported') is True, 'TS_spectator_scope_unreviewed')
+    _require(review.get('no_omitted_TS_participation') is True, 'TS_spectator_participation_unresolved')
+    verify_evidence(review.get('evidence'),'TS_spectator_source_evidence')
+    ids=review.get('spectator_endpoint_ids',[])
+    _require(candidate.get('spectator_endpoint_ids')==ids,'TS_spectator_candidate_gate_mismatch')
+    _require(len(ids)==1 and candidate.get('source_step_class')=='hydrogen_atom_abstraction', 'TS_spectator_scope_unsupported')
+    for eid in ids:
+        _require(eid in candidate['reactant_ids'] and eid in candidate['product_ids'],'TS_spectator_not_identical_occurrence')
+        _require(endpoints[eid]['metal_count']==1 and endpoints[eid]['state']['total_charge']==0, 'TS_spectator_not_neutral_mononuclear_model')
+        _require(review.get('spectator_geometry_sha256')==endpoints[eid]['source']['geometry_sha256'],'TS_spectator_geometry_stale')
+    active=[]
+    for side in ('reactant','product'):
+        active.append(Counter(s for eid in candidate[side+'_ids'] if eid not in ids for s in endpoints[eid]['symbols']))
+    ts=candidate['transition_state']
+    _require(active[0]==active[1]==Counter(ts['symbols']),'active_TS_inventory_mismatch')
+    _require(not any(s in mp.TM for s in ts['symbols']),'TS_spectator_active_TS_not_metal_free')
+
+
+def verify_spectator_mapping(candidate, sources, permutation):
+    if not candidate.get('reviewed_TS_spectator_exemption'):
+        return
+    # The exact same source occurrence must retain literal atom identities.
+    sid=candidate['spectator_endpoint_ids'][0]
+    offsets={}
+    for side in ('reactant','product'):
+        ids=candidate[side+'_ids']
+        offsets[side]=sum(len(sources[k]['symbols']) for k in ids[:ids.index(sid)])
+    size=len(sources[sid]['symbols']);a=offsets['reactant'];b=offsets['product']
+    _require(list(permutation[a:a+size])==list(range(b,b+size)), 'TS_spectator_native_mapping_changed')
 
 
 def helper_hashes(engine):
     return {'engine_sha256': mp.file_hash(engine), 'engine_assets': {name: mp.file_hash(Path(engine).parent/name) if (Path(engine).parent/name).is_file() else None for name in ('ccdc_covalent_radii.json','tm_nonmetal_bond_limits.json')}, 'workflow_cache_sha256': mp.file_hash(HERE/'workflow_cache.py'), 'production_helper_sha256': mp.file_hash(__file__),
             **{name: mp.file_hash(HERE / (name + '.py')) for name in
-               ('lewis_adapter', 'organic_be', 'fragment_construction', 'reaction_atom_mapping', 'reaction_freeze', 'xtb_geometry', 'mechanism_pairs')}}
+               ('lewis_adapter', 'reviewed_lewis_adapter', 'reviewed_component', 'organic_be', 'fragment_construction', 'reaction_atom_mapping', 'reaction_freeze', 'xtb_geometry', 'mechanism_pairs', 'component_assembly', 'electronic_identity')}}
 
 
 def build_source(e, receipt, out, engine, timeout, hashes):
@@ -157,11 +211,7 @@ def build_source(e, receipt, out, engine, timeout, hashes):
             return prev
     q, m = e['state']['total_charge'], e['state']['multiplicity']
     args = (e['symbols'], e['source_coordinates_angstrom'], q, m, path.parent / 'lewis')
-    if e['metal_count'] == 0:
-        be = mp.build_organic_endpoint_be(*args, engine_path=engine, timeout_s=min(timeout, 90))
-    else:
-        be = mp.build_endpoint_be(*args, engine_path=engine, timeout_s=min(timeout, 90),
-                                 metal_adjacency_overrides=e.get('metal_adjacency_overrides'))
+    be = build_reviewed_component(e, e['source_coordinates_angstrom'], path.parent / 'lewis', engine, min(timeout,90), phase='source')
     result = {'endpoint_id': e['endpoint_id'], 'status': 'source_be_ready' if be['status'] == 'ok' else 'fail',
               'source_input_hash': token, 'created_utc': mp.stamp(), 'state': e['state'], 'source': e['source'],
               'symbols': e['symbols'], 'source_coordinates_angstrom': e['source_coordinates_angstrom'],
@@ -204,9 +254,10 @@ def plan_candidate(candidate, endpoints, sources, receipt, gates, out):
         quality = {'method': 'source_reviewed_explicit_native_permutation', 'review_required': False,
                    'source_atom_identity_verified': True, 'evidence': pair_gate['atom_mapping_evidence']}
     else:
-        permutation, quality = mp.map_reaction_atoms(a, b, ts=candidate['transition_state'])
+        permutation, quality = map_reaction_atoms(a, b, ts=candidate.get('transition_state'))
         _require(not quality.get('review_required'), 'source_mapping_requires_stereochemistry_review')
         quality['source_atom_identity_verified'] = False
+    verify_spectator_mapping(candidate, sources, permutation)
     proofs = center_plan(candidate, sources, permutation)
     for proof in proofs:
         validate_proof(proof, sources)
@@ -248,7 +299,7 @@ def plan_candidate(candidate, endpoints, sources, receipt, gates, out):
 def stage(endpoints_path, candidates_path, gates_path, out, engine, workers=1, timeout=600, limit=0):
     out = Path(out); out.mkdir(parents=True, exist_ok=True)
     endpoints = mp.load(endpoints_path); candidates = mp.load(candidates_path); gates = mp.load(gates_path)
-    _require(gates.get('schema_version') == 1, 'unsupported_gate_schema')
+    _require(gates.get('schema_version') in (1, 2), 'unsupported_gate_schema')
     _require(len({c['pair_id'] for c in candidates}) == len(candidates), 'duplicate_candidate_id')
     if limit:
         candidates = candidates[:limit]
@@ -261,6 +312,9 @@ def stage(endpoints_path, candidates_path, gates_path, out, engine, workers=1, t
             blocked.append({'pair_id': c['pair_id'], 'phase': 'source_gate', 'reason': str(exc)})
     eligible = [c for c in candidates if c['pair_id'] in receipts]
     used = sorted({eid for c in eligible for eid in c['reactant_ids'] + c['product_ids']})
+    if workers<=0:
+        from batch_resources import auto_worker_count
+        workers=auto_worker_count(max(1,len(used)),threads=1)
     hashes = helper_hashes(engine); sources = {}
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
         futures = {pool.submit(build_source, endpoints[eid], structure_gate(endpoints[eid], gates['endpoints'][eid], gates),
@@ -317,6 +371,11 @@ def verify_stage(out):
         for eid in p['source_candidate']['reactant_ids'] + p['source_candidate']['product_ids']:
             source = mp.load(Path(out) / 'source_be_cache' / eid.replace(':', '_') / 'result.json')
             source_be_gate(eid, source, gates['endpoints'][eid])
+    for plan in plans:
+        if plan['source_candidate'].get('reviewed_TS_spectator_exemption'):
+            ids=plan['source_candidate']['reactant_ids']+plan['source_candidate']['product_ids']
+            sources={eid:mp.load(Path(out)/'source_be_cache'/eid.replace(':','_')/'result.json') for eid in ids}
+            verify_spectator_mapping(plan['source_candidate'],sources,plan['product_native_permutation_0based'])
     return manifest, plans
 
 
@@ -357,10 +416,7 @@ def process_variant(e, sources, plan_sha, out, engine, xtb_executable, timeout=6
     if not quantum['ok']:
         r.update(status='fail', reason='optimization_' + quantum['status']); mp.save(path, r); return r
     args = (e['symbols'], quantum['coordinates_angstrom'], q, m, cache / 'lewis_optimized')
-    if e['metal_count'] == 0:
-        after = mp.build_organic_endpoint_be(*args, engine_path=engine, timeout_s=min(timeout, 90))
-    else:
-        after = mp.build_endpoint_be(*args, engine_path=engine, timeout_s=min(timeout, 90), metal_adjacency_overrides=e.get('metal_adjacency_overrides'))
+    after = build_reviewed_component(e, quantum['coordinates_angstrom'], cache / 'lewis_optimized', engine, min(timeout,90), phase='optimized')
     r['lewis_optimized'] = after
     if after['status'] != 'ok':
         r.update(status='fail', reason='lewis_optimized_' + after.get('error_code', 'failed')); mp.save(path, r); return r
@@ -407,7 +463,7 @@ def make_planned_pair(plan, results, out):
                 reactant_component_count=ra['component_count'], product_component_count=pb['component_count'],
                 contains_derived_component_assembly=multi,
                 transition_state_inventory_coverage={'complete': True, 'atom_count': n, 'endpoint_pool_atom_count': n,
-                    'omitted_spectator_element_counts': {}, 'partial_transition_state_used_as_geometric_anchor': False},
+                    'omitted_spectator_element_counts': {}, 'partial_transition_state_used_as_geometric_anchor': False} if c.get('transition_state') is not None else {'available': False, 'complete': None, 'endpoint_pool_atom_count': n, 'ts_anchor_used': False, 'reason': 'Source explicitly supports elementary connection without reported TS geometry.'},
                 changed_covalent_edges_0based=changes, changed_directed_edges_0based=np.argwhere(dir_a != dir_b).tolist(),
                 atom_count=n, explicit_hydrogen_count=ra['symbols'].count('H'), valence_electrons=ea,
                 electron_conservation=True, atom_conservation=True, spin_crossing=ra['multiplicity'] != pb['multiplicity'],
@@ -417,6 +473,9 @@ def make_planned_pair(plan, results, out):
                 preoptimization_source_mapping_0based=p, source_gate_receipts=plan['source_gate_receipts'],
                 source_matrix_hashes=plan['source_matrix_hashes'],
                 changed_source_matrix_entries_common_0based=plan['changed_source_matrix_entries_common_0based'])
+    if c.get('reviewed_TS_spectator_exemption'):
+        ts=c['transition_state'];omitted=Counter(ra['symbols'])-Counter(ts['symbols'])
+        pair['transition_state_inventory_coverage']={'available':True,'complete':False,'atom_count':len(ts['symbols']),'endpoint_pool_atom_count':n,'omitted_spectator_element_counts':dict(omitted),'partial_transition_state_used_as_geometric_anchor':False,'reviewed_spectator_exemption':True,'spectator_native_mapping_verified':True,'spectator_review':copy.deepcopy(plan['source_gate_receipts']['reaction_link_gate']['TS_spectator_exemption'])}
     mp.validate_pair(pair)
     return pair, None
 
@@ -480,6 +539,9 @@ def validate(out):
 
 def run(out, xtb_executable, workers=1, timeout=600, cleanup=True):
     out = Path(out); manifest, plans = verify_stage(out)
+    if workers<=0:
+        from batch_resources import auto_worker_count
+        workers=auto_worker_count(max(1,sum(len(p['variant_entries']) for p in plans)),threads=1)
     executable = Path(xtb_executable).resolve()
     _require(executable.is_file() and os.access(executable, os.X_OK), 'xtb_executable_missing')
     os.environ['XTB_EXECUTABLE'] = str(executable)
@@ -508,7 +570,6 @@ def run(out, xtb_executable, workers=1, timeout=600, cleanup=True):
     summary = export(out); summary['validation'] = validate(out)
     if cleanup:
         summary['scratch_cleanup'] = cleanup_calculation_intermediates(out, endpoint_ids=[e['endpoint_id'] for e, _ in tasks])
-        validate(out)
     summary.update(endpoint_workers=workers, threads_per_job=1, xtb_executable=str(executable), xtb_executable_sha256=mp.file_hash(executable))
     mp.save(out / 'summary.json', summary); mp.save(out / 'progress.json', {'phase': 'finished_reviewed_batch', **summary})
     return summary
@@ -519,10 +580,10 @@ def main():
     p = sub.add_parser('stage')
     for name in ('endpoints', 'candidates', 'gates', 'output'):
         p.add_argument('--' + name, type=Path, required=True)
-    p.add_argument('--engine', default=mp.DEFAULT_ENGINE_PATH); p.add_argument('--workers', type=int, default=1)
+    p.add_argument('--engine', default=str(REVIEWED_ENGINE_PATH)); p.add_argument('--workers', type=int, default=0)
     p.add_argument('--timeout', type=int, default=600); p.add_argument('--limit', type=int, default=0)
     p = sub.add_parser('run'); p.add_argument('--output', type=Path, required=True)
-    p.add_argument('--xtb-executable', required=True); p.add_argument('--workers', type=int, default=1)
+    p.add_argument('--xtb-executable', required=True); p.add_argument('--workers', type=int, default=0)
     p.add_argument('--timeout', type=int, default=600); p.add_argument('--keep-intermediates', action='store_true')
     for name in ('export', 'validate'):
         p = sub.add_parser(name); p.add_argument('--output', type=Path, required=True)

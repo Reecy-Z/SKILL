@@ -25,4 +25,3 @@ generated. Candidate-only and partial TS stay in the database as audit records.
 Tool versions may be recorded for reproducibility, but a moved installation,
 changed JSON whitespace or different compression is not a structural failure.
 The new tools do not recursively load old releases or restore archived paths.
-Existing old validators remain available only for their old results.

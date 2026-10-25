@@ -14,10 +14,7 @@ Bind charge/spin updates to the same native occurrence. A source-reviewed correc
 
 ## Production interface
 
-For source-supported radicals, author OS constraints, no-TS electron transfer and
-explicit local-HAA spectator exemptions, use the [versioned v3 interface](source-model-extensions.md).
-Its declaration and evidence fields are additional to the gates below; historical
-v1/v2 helpers remain byte-preserved. Review is not inherited from a prior paper.
+The current `scripts/production_pairs.py` includes the [reviewed source-model capabilities](source-model-extensions.md). Review is not inherited from another paper.
 
 `scripts/production_pairs.py` accepts three JSON objects:
 
@@ -34,8 +31,8 @@ also permits a metal-containing endpoint when the paper/R/TS determine its full
 bonding. Perform construction and actual xTB qualification against the prior
 expected model first; passing P is eligible under the remaining ordinary gates,
 without mandatory IRC. Bind the qualified constructed reference BE, separate
-inference/coordinate provenance and actual connection evidence level. Existing
-v3 gates recognize only the old free-fragment construction origin: implement
+inference/coordinate provenance and actual connection evidence level.
+The current gates recognize only the free-fragment construction origin: implement
 this handoff and its independent readback in a separately versioned adapter,
 not by forging native P evidence or relabeling a metal complex as a free fragment.
 
@@ -44,8 +41,8 @@ A reported TS image/barrier without Cartesian coordinates is not an automatic
 rejection when explicit no-TS-coordinate source gates resolve the elementary
 connection. Preserve TS existence, unavailable geometry and actual inference
 separately. Stage only qualified references with their real generated provenance.
-The executed Houk R/P adapter is scoped; validate any new chemistry-specific
-extension rather than importing its atom roles or approvals.
+Validate a chemistry-specific implementation rather than importing another
+paper's atom roles or approvals.
 
 Before staging, perform [competitive-pathway selection](competing-pathways.md). For conformer-only alternatives of the same reaction topology, establish complete valid connections first, then retain the lowest-energy connected R–TS–P path with its actual endpoint conformers; keep different topologies as separate candidates with competition and energy-ranking metadata. Stage the selected path's exact source-connected geometries, without replacing endpoints by lower-energy basin conformers, and preserve the connection evidence in the review. Compiler pair-ID checks alone do not perform this topology/energy selection, and a missing IRC for each higher-energy conformer is not an automatic rejection when the source supports equivalence; equivalence alone does not establish the selected TS's endpoint identities.
 
@@ -63,7 +60,7 @@ New source evidence can supersede an earlier matrix approval after numerical cal
 
 Staging then maps the complete original atom pools, records reviewed-reference-BE differences and derives each endpoint's pair-specific reaction atoms. The first pair-production optimization freezes the union of these atoms, metal and all direct donors (including coordinated H and every haptic atom). Constructed P's earlier qualification must leave the tested reaction/coordination motion free; its qualified reference then participates in the ordinary pair freeze proof. A shared intermediate in two elementary steps can require different frozen sets; preserve separate context-specific calculations. Keep the staged reference permutation for final pair export rather than silently remapping the relaxed endpoints.
 
-Run the staged pilot with an explicit, operational xTB executable; record its SHA256 and version. A help/version response alone does not prove a backend can converge. Check representative charged, odd-electron, multicomponent and reordered-atom cases before expanding the batch. A genuine held pilot does not authorize disabling its gate. The existing generic compiler is retained for historical runs; its optional reaction-freeze field alone does not enforce this new ordering.
+Run the staged pilot with an explicit, operational xTB executable; record its SHA256 and version. A help/version response alone does not prove a backend can converge. Check representative charged, odd-electron, multicomponent and reordered-atom cases before expanding the batch. A genuine held pilot does not authorize disabling its gate.
 
 ## Reuse, restart and reporting
 
@@ -83,4 +80,4 @@ Report source candidates, unique structures, source-supported edges, eligible st
 
 Use the completion and reporting rules in [processing modes](processing-modes.md): reconcile every identified candidate against the final LMDB, record specific reasons and stages for all non-admissions, and distinguish genuine evidence/technical limitations from feasible work that has not been completed. Neither a source-only screen nor pilot export completes a full-paper request.
 
-`scripts/merge_production_releases.py --releases BATCH... --output RELEASE --exclusions FILE` combines completed, independently validated new-policy batches while preserving their native calculation records. Duplicate pair IDs require reconciliation rather than silent replacement. The merged LMDB is independently read back and indexed to its source releases. Supply `--source-review-holds` for exact later source/matrix holds; skipped pairs and evidence remain in the release manifest. The independent `electronic_identity.py` gate rejects unreviewed full-B, mask, OS or CBC changes even when binary topology is unchanged. An optional `--electronic-normalizations` manifest must bind both raw matrices, both geometries, native calculation, exact edits and source evidence; it is not an automatic weak-contact waiver. Recomputed historical reactions are not newly discovered pairs; report them separately from additions relative to the previous dataset.
+After scientific qualification, prepare the [current R/P/TS bundle](source-ts-storage.md). Export with `scripts/structure_release/export.py`, combine only actual collections, then run one independent `validate.py` readback. Preserve all candidates, specific nonadmission reasons, source/optimized channels and real TS associations.

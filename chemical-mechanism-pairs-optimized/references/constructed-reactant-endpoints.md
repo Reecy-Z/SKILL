@@ -123,29 +123,16 @@ native IRC endpoints, or attach a reported DFT barrier to a constructed conforme
 as a computed result. Keep source TS ranking and generated endpoint energies
 separate. Distinct source stereochemical outcomes are not conformer duplicates.
 
-When combining releases, duplicate identity for constructed metal models must
-include the full reviewed ligand/metal stereochemical and electronic identity;
-null PDF hashes or missing labels are not duplicate keys. Independently validate
-each source export with its bound compiler, preserve old endpoint records
-exactly, then verify the combined actual keys and records. Never mutate a prior
-release or silently update its helpers.
+When combining releases, preserve reviewed complete identities, construction
+provenance, candidate outcomes and all real TS. Use the current final export,
+combine and single independent readback; do not replay old compiler bundles.
 
-## Runtime boundary and executed example
+## Implementation boundary
 
-Stock `production_v3` recognizes the older zero-metal fragment origin and does
-not implement this generic constructed-metal R/P contract. Continue with a new
-versioned adapter when execution needs it; do not forge native evidence or label
-a metal endpoint as a free organic fragment. Bind the adapter/model verifier in
-the helper hashes and exercise successful optimization/readback plus negative
-geometry, source, qualification-binding and changed-graph controls.
-
-Houk 178's executed example is at
-`/home/Wentao/Jingyuan/Houk_178_constructed_R_20261018_v002/`:
-`compiler/constructed_endpoint_v1.py`, `adapter_negative_controls.json`,
-`reference_BE_review.json`, `final_validation.json`, and `report.md` retain the
-construction, 8 negative controls, new 2-pair validation and combined 8-pair
-readback. Its graph verifier contains paper-specific phenolate/NHC/Ru roles;
-use it as a bounded example, not a universal atom-index or chemistry adapter.
-Check its recorded hashes before reusing code or reviewed artifacts. This skill
-update does not modify that release, rerun calculations, or claim a new bundled
-generic runner has been validated.
+The bundled fragment constructor supports zero-metal free participants. Generic
+constructed-metal R/P needs a scoped implementation of the model/qualification
+contract above. Do not forge native coordinate evidence or mislabel a metal
+endpoint as a free fragment. Bind the implementation/model to its evidence and
+exercise successful optimization/readback plus negative geometry, state, source,
+qualification-binding and changed-graph controls. Documentation is not evidence
+that a numerical adapter has already been implemented.
