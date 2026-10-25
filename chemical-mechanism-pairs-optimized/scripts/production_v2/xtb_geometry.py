@@ -24,6 +24,7 @@ import re
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import time
 from typing import Any, Iterable, Sequence
@@ -31,7 +32,7 @@ from typing import Any, Iterable, Sequence
 import numpy as np
 
 
-DEFAULT_XTB_EXECUTABLE = "/home/Wentao/anaconda3/envs/uni/bin/xtb"
+DEFAULT_XTB_EXECUTABLE = shutil.which("xtb") or str(Path(sys.executable).with_name("xtb"))
 FROZEN_TOLERANCE_ANGSTROM = 1e-6
 LOG_LIMIT_BYTES = 64 * 1024
 # The array index is the atomic number. No topology, hydrogen, or atom-order

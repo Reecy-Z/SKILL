@@ -1,4 +1,4 @@
-"""Direct export regression tests. All new databases are temporary RAM fixtures."""
+"""Direct export regression tests. All new databases are temporary fixtures."""
 import copy,json,shutil,sys,tempfile,unittest,zlib
 from pathlib import Path
 from unittest.mock import patch
@@ -10,7 +10,7 @@ import test_reaction_labels as label_fixture
 
 class DirectRelease(unittest.TestCase):
     def setUp(self):
-        self.tmp=tempfile.TemporaryDirectory(dir='/dev/shm');self.addCleanup(self.tmp.cleanup)
+        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
         self.root=Path(self.tmp.name)
         t=ts_fixture.SourceTSContract();t.setUp();self.addCleanup(t.doCleanups)
         l=label_fixture.AnnotationContract();l.setUp();self.addCleanup(l.doCleanups)

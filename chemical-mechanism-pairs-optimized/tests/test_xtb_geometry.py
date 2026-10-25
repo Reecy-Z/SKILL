@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Integration checks for the reusable gas-phase constrained xTB runner.
 
-Run with /home/Wentao/anaconda3/envs/uni/bin/python test_xtb_geometry.py.
+Run with an environment containing this skill's Python dependencies.
 The real-water check requires the installed xTB executable; everything is
 created in temporary directories and no corpus structures are touched.
 """

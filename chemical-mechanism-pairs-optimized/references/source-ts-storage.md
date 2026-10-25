@@ -155,9 +155,8 @@ python scripts/structure_release/combine.py --releases RELEASE_A RELEASE_B --out
 python scripts/structure_release/validate.py --release FINAL_RELEASE --report NEW_REPORT.json
 ```
 
-The workspace interpreter with the needed dependencies is
-`/home/Wentao/anaconda3/envs/uni/bin/python`. Outputs and optional reports must be
-new. Export returns `written:true, validated:false`; it does not claim scientific
+Use a Python environment with the dependencies in `requirements.txt`.
+Outputs and optional reports must be new. Export returns `written:true, validated:false`; it does not claim scientific
 success. Merge checks actual data against each current input, namespaces IDs and
 retains every TS, label and candidate reason. It never recursively reruns source
 validators. A single paper needs no single-input merge.

@@ -20,6 +20,15 @@ Read [paper ownership](references/multi-paper-agents.md) for batch handling.
 Write new releases to new directories. Never overwrite existing LMDBs. Stop only
 owned work when requested, preserve results and resume only on user instruction.
 
+## Runtime
+
+Install Python dependencies from `requirements.txt` in this skill directory.
+The standard Lewis engine and both required JSON data files are bundled under
+`scripts/lewis_engine/`; adapters resolve them relative to their own files.
+Use `--engine` / `engine_path` only to intentionally select another engine.
+For geometry work, supply a working xTB through `XTB_EXECUTABLE`, PATH, or
+`--xtb-executable`; do not reuse another computer's executable paths.
+
 ## Scientific requirements
 
 Read [scientific workflow](references/scientific-workflow.md) for source/model

@@ -1,0 +1,6 @@
+numpy
+scipy
+rdkit
+lmdb
+threadpoolctl
+pulp==3.3.2

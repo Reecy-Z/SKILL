@@ -10,6 +10,7 @@
 git clone https://github.com/Reecy-Z/SKILL.git
 mkdir -p ~/.agents/skills
 cp -R SKILL/chemical-mechanism-pairs-optimized ~/.agents/skills/
+python -m pip install -r ~/.agents/skills/chemical-mechanism-pairs-optimized/requirements.txt
 ```
 
 上述命令适用于 Linux/macOS，以及 Windows 的 WSL 环境。若已经安装同名技能，请先保留旧版本，再替换或更新。当前 Codex 的个人技能目录见[官方安装说明](https://learn.chatgpt.com/docs/build-skills)。如果技能尚未显示，重新打开会话或重启 Codex。
@@ -32,7 +33,7 @@ cp -R SKILL/chemical-mechanism-pairs-optimized ~/.agents/skills/
 | 阶段 | 主要依赖 |
 |---|---|
 | 当前结构导出、合并及校验 | Python、NumPy、RDKit、LMDB |
-| 完整结构处理/TMC-BE | SciPy、threadpoolctl、PuLP/CBC，以及外部 Lewis-ILP 引擎 |
+| 完整结构处理/TMC-BE | SciPy、threadpoolctl、PuLP/CBC；Lewis-ILP 引擎与数据已内置 |
 | PDF 提取与图像检查 | Poppler，例如 `pdftotext`、`pdftoppm` |
 | DOC/XLS 转换 | LibreOffice，按材料格式需要配置 |
 | OCR | Tesseract，按材料需要配置 |
@@ -41,16 +42,27 @@ cp -R SKILL/chemical-mechanism-pairs-optimized ~/.agents/skills/
 可以在独立 Python 环境中安装主要 Python 包：
 
 ```bash
-python -m pip install numpy scipy rdkit lmdb threadpoolctl pulp
+python -m pip install -r chemical-mechanism-pairs-optimized/requirements.txt
 ```
 
 安装 Python 包不能替代对 CBC 求解器、xTB 和材料转换工具的实际可用性检查。
 
-### 外部 Lewis 引擎与路径
+### 内置 Lewis 引擎与路径
 
-本仓库是 SKILL 本体，不包含目录外的完整 `TMC-Lewis-Structure` 项目。完整的 TMC-BE 处理需要另外配置该引擎及其配套数据文件，例如 `ccdc_covalent_radii.json` 和 `tm_nonmetal_bond_limits.json`。
+以下文件随技能一起复制，运行不再依赖原电脑的 `TMC-Lewis-Structure` 目录：
 
-当前主适配器 `scripts/lewis_adapter.py` 保留原电脑的默认引擎路径。迁移后请在支持该参数的生产命令中使用 `--engine /本机路径/Lewis-engine-ILP.py`，Python API 则传入 `engine_path`；同样应指定本机的 xTB 可执行文件。文档中的原电脑路径不是其他电脑的安装要求。
+```text
+scripts/lewis_engine/
+├── Lewis-engine-ILP.py
+├── ccdc_covalent_radii.json
+└── tm_nonmetal_bond_limits.json
+```
+
+适配器通过 `Path(__file__)` 定位内置引擎，引擎按自己的文件位置读取两个 JSON。移动、重命名 SKILL 目录，或从其他工作目录调用，都不需要修改默认路径。需要替换引擎时，仍可使用 `--engine /自定义路径/Lewis-engine-ILP.py` 或 Python 的 `engine_path`。
+
+内置引擎及数据保持原始内容，未修改 Lewis/CBC 科学规则。PuLP 使用经过验证的 3.3.2 版本；CBC 可执行文件由运行环境提供，不复制原电脑的求解器二进制。验证环境为 Python 3.11，支持 Linux/macOS 的 POSIX 运行方式及 Windows WSL；不声称支持原生 Windows。
+
+xTB 和文献转换工具仍需要安装。常用 xTB 入口会从 PATH 或当前 Python 环境查找可执行文件，也可通过 `XTB_EXECUTABLE` 或生产命令的 `--xtb-executable` 明确指定；自旋筛查保留用户主目录下已验证的官方 xTB 缓存优先级。其他目录中的历史专用排障脚本不属于通用迁移入口。
 
 ## 当前默认数据导出流程
 
@@ -74,23 +86,28 @@ python scripts/structure_release/validate.py --release FINAL_RELEASE --report NE
 ```text
 chemical-mechanism-pairs-optimized/
 ├── SKILL.md       # 技能入口
+├── requirements.txt  # Python 依赖
 ├── agents/        # Codex 界面元数据
 ├── references/    # 科学规范、输入规范与操作参考
 ├── scripts/       # 解析、结构处理、导出、合并及校验工具
 └── tests/         # 已有回归测试
 ```
 
-当前默认发布接口为 `scripts/structure_release/`。其他已有版本目录保持原样，是否使用由对应科学工作流决定。
+当前默认发布接口为 `scripts/structure_release/`。已有版本目录的标准 Lewis 适配器也改为查找同一份内置引擎；专用的 radical-v1 引擎仍保留自己的版本化科学规则。
 
 本仓库不包含 Houk/Lin/Lan 论文、LMDB、工作目录中的专项竞争路线审查或图去重脚本，也不包含聊天中的任务状态。`SKILL_CONTENTS.sha256` 可用于核对上传的技能源码；Python 缓存文件未纳入版本控制。
 
 ## 验证打包与相对路径
 
-在安装了所需 Python 包的环境中：
+在安装了所需 Python 包且 CBC 可运行的环境中：
 
 ```bash
+python -m unittest discover -s chemical-mechanism-pairs-optimized/tests \
+  -p test_portable_lewis.py -v
+python -m unittest discover -s chemical-mechanism-pairs-optimized/tests \
+  -p test_organic_be.py -v
 python -m unittest discover -s chemical-mechanism-pairs-optimized/tests \
   -p test_structure_release.py -v
 ```
 
-该测试使用临时的合成软件测试数据，检查导出/合并、真实字段保留规则、TS 关联、缺失 TS 标记和不可覆盖行为；它不代表对新论文的科学验证。
+这些测试在临时目录中实际运行 Lewis/CBC，检查金属配位、显式H与电子守恒；将整个 SKILL 复制到含空格的新目录，并从无关工作目录的新 Python 进程调用默认引擎，比较完整 TMC-BE 和配位结果。导出测试还检查合并、TS 关联、缺失 TS 标记和不可覆盖行为。测试结构与 TS 软件夹具不作为新论文的科学验证。

@@ -24,9 +24,7 @@ import tempfile
 import time
 
 
-DEFAULT_ENGINE_PATH = Path(
-    "/home/Wentao/Jingyuan/TMC-Lewis-Structure/Lewis-engine-ILP.py"
-)
+DEFAULT_ENGINE_PATH = Path(__file__).resolve().parents[1] / "lewis_engine" / "Lewis-engine-ILP.py"
 
 
 class AdapterError(ValueError):

@@ -8,10 +8,10 @@ The current workflow is:
 
 ## Run the parser
 
-Choose a fresh output directory outside the inputs. Do not overwrite a reviewed source release with a new raw extraction. For example:
+Choose a fresh output directory outside the inputs. Do not overwrite a reviewed source release with a new raw extraction. Run these examples from the installed skill directory. For example:
 
 ```bash
-python /home/Wentao/.codex/skills/chemical-mechanism-pairs/scripts/parse_materials.py \
+python scripts/parse_materials.py \
   /path/to/unfamiliar-paper.pdf /path/to/unfamiliar-supplement.docx \
   --output /path/to/raw-extraction --recursive --workers 0
 ```
@@ -21,7 +21,7 @@ Inputs may be individual files, directories or ZIP/TAR archives. `--recursive` i
 OCR is an optional recovery step:
 
 ```bash
-python /home/Wentao/.codex/skills/chemical-mechanism-pairs/scripts/parse_materials.py \
+python scripts/parse_materials.py \
   /path/to/scanned-supplement.pdf --output /path/to/ocr-extraction \
   --workers 0 --ocr
 ```
