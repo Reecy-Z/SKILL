@@ -1,0 +1,3 @@
+interface:
+  display_name: "Chemical Mechanism Pairs Optimized"
+  short_description: "One agent per paper, full chemistry and data checks"

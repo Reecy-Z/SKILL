@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "step_types": [
+    "ligand_association",
+    "ligand_dissociation",
+    "ligand_exchange",
+    "coordination_isomerization",
+    "conformational_change",
+    "oxidative_addition",
+    "reductive_elimination",
+    "migratory_insertion",
+    "beta_hydride_elimination",
+    "beta_carbon_elimination",
+    "beta_heteroatom_elimination",
+    "alpha_elimination",
+    "sigma_bond_metathesis",
+    "transmetalation",
+    "proton_transfer",
+    "protonolysis",
+    "hydride_transfer",
+    "hydrogen_atom_transfer",
+    "concerted_metalation_deprotonation",
+    "nucleophilic_attack",
+    "electrophilic_attack",
+    "oxidative_cyclization",
+    "cycloaddition",
+    "cycloreversion",
+    "ring_opening",
+    "radical_addition",
+    "radical_capture",
+    "bond_homolysis",
+    "bond_heterolysis",
+    "electron_transfer",
+    "proton_coupled_electron_transfer",
+    "concerted_composite",
+    "other_source_defined_elementary",
+    "net_transformation",
+    "C_H_activation_unspecified",
+    "hydrogen_transfer_unspecified",
+    "bond_reorganization_unspecified",
+    "unresolved"
+  ],
+  "net_types": [
+    "ligand_exchange",
+    "substrate_or_product_exchange",
+    "catalyst_activation",
+    "catalytic_turnover",
+    "carbon_carbon_coupling",
+    "carbon_heteroatom_coupling",
+    "hydrofunctionalization",
+    "hydrogenation_or_hydrogenolysis",
+    "decarbonylation",
+    "metathesis",
+    "isomerization_or_epimerization",
+    "protonation_and_coordination",
+    "insertion_and_exchange",
+    "redox_and_recombination",
+    "other_source_defined_net",
+    "unknown_net_type"
+  ],
+  "label_status": [
+    "fine_clear",
+    "broad_only",
+    "unresolved"
+  ],
+  "granularity": [
+    "elementary",
+    "multistep_net",
+    "unresolved"
+  ],
+  "confidence": [
+    "high",
+    "moderate",
+    "low"
+  ],
+  "connection_evidence": [
+    "reported_TS",
+    "reported_IRC",
+    "source_single_event_no_TS",
+    "source_multistep_path",
+    "not_established"
+  ],
+  "counting_policy": "Report fine type, granularity and strict eligible separately. A clear net label is not an elementary label. Existing model assumptions remain qualified.",
+  "taxonomy_id": "houk_v2_reaction_labels_v1",
+  "reference_origin": {
+    "base_molecular_release": "Houk_001_188_one_R_one_P_20261020_v002",
+    "label_release": "Houk_001_188_one_R_one_P_labeled_20261020_v003",
+    "reference_taxonomy_sha256": "eea50b1e6c63b4ae0df66167a04f8cc784f5a5ddf0a0cd38efd6200cde4951c2",
+    "reference_pair_count_read_only_verified": 1633
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "bundle_version": "collection_v1",
+  "created_utc": "2026-10-18T12:48:05.656501+00:00",
+  "purpose": "Reusable source snapshot/finalization and exact R/P collection validators; creates no chemistry approval",
+  "provenance": [
+    {
+      "name": "collection_checks.py",
+      "source": "/home/Wentao/Jingyuan/Houk_processed/_batches/Houk_063_070_optimized_20261018_v001/review_reports/_batch/combination_tools_v003/collection_checks.py",
+      "source_sha256": "ee5a312e830cddd0876f9d8c53f9c7135f8781e2ad51ae7c218ce12daa7f7174",
+      "installed_sha256": "ee5a312e830cddd0876f9d8c53f9c7135f8781e2ad51ae7c218ce12daa7f7174",
+      "byte_identical": true
+    },
+    {
+      "name": "produce_collection.py",
+      "source": "/home/Wentao/Jingyuan/Houk_processed/_batches/Houk_063_070_optimized_20261018_v001/review_reports/_batch/combination_tools_v003/produce_collection.py",
+      "source_sha256": "439c8ee463ecba51da2346634aa9cfbde0be2e980a3f3eed38c6611824f67342",
+      "installed_sha256": "439c8ee463ecba51da2346634aa9cfbde0be2e980a3f3eed38c6611824f67342",
+      "byte_identical": true
+    },
+    {
+      "name": "validate_collection.py",
+      "source": "/home/Wentao/Jingyuan/Houk_processed/_batches/Houk_063_070_optimized_20261018_v001/review_reports/_batch/combination_tools_v003/validate_collection.py",
+      "source_sha256": "f8e3e681f747cb6c36bb8450213094f24c4ac9554396f7c7b430c19536e416ee",
+      "installed_sha256": "f8e3e681f747cb6c36bb8450213094f24c4ac9554396f7c7b430c19536e416ee",
+      "byte_identical": true
+    },
+    {
+      "name": "validate_empty_release.py",
+      "source": "/home/Wentao/Jingyuan/Houk_processed/_batches/Houk_063_070_optimized_20261018_v001/review_reports/_batch/combination_tools_v003/validate_empty_release.py",
+      "source_sha256": "f794181049e9e8f92cf5ce8f116e013d410420eef18564bc6e89abe6b81705c8",
+      "installed_sha256": "f794181049e9e8f92cf5ce8f116e013d410420eef18564bc6e89abe6b81705c8",
+      "byte_identical": true
+    },
+    {
+      "name": "test_negative_controls.py",
+      "source": "/home/Wentao/Jingyuan/Houk_processed/_batches/Houk_063_070_optimized_20261018_v001/review_reports/_batch/combination_tools_v003/test_negative_controls.py",
+      "source_sha256": "15788cb1270720501c71cf8b0f8fe582433cae729999a4e616422ba17931b4a3",
+      "installed_sha256": "15788cb1270720501c71cf8b0f8fe582433cae729999a4e616422ba17931b4a3",
+      "byte_identical": true
+    },
+    {
+      "name": "prepare_source_assignment.py",
+      "source": "/home/Wentao/Jingyuan/Houk_processed/_batches/Houk_063_070_optimized_20261018_v001/review_reports/_batch/source_assignment_tools_v003/prepare_source_assignment.py",
+      "source_sha256": "20f5df15fedc52113b3405b7b174c9524159c97222a950678c05b926bcf7416b",
+      "installed_sha256": "42ce10af891f63ecf5d5ad28c185a171beee76b4fc39a6a7c02746c6955f1111",
+      "byte_identical": false,
+      "change": "Resolve sibling collection helpers within standalone installed bundle; scientific logic unchanged."
+    }
+  ]
+}

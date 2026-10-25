@@ -1,0 +1,102 @@
+{
+  "version": "source_reviewed_radical_pairs_v3",
+  "origin": {
+    "production_pairs.py": {
+      "path": "/home/Wentao/Jingyuan/Houk_processed/184/pair_update_radical_v1/helpers/production_pairs.py",
+      "sha256": "b3b398489cda3f9088f8bde7acfbd5e21c4ead0fef5b2e73c8a46f500ed60a53"
+    },
+    "mechanism_pairs.py": {
+      "path": "/home/Wentao/Jingyuan/Houk_processed/184/pair_update_radical_v1/helpers/mechanism_pairs.py",
+      "sha256": "dde1f975d5335bcdac21e14db061510068180e4738754135af184c23e5ecd3ff"
+    },
+    "component_assembly.py": {
+      "path": "/home/Wentao/Jingyuan/Houk_processed/184/pair_update_radical_v1/helpers/component_assembly.py",
+      "sha256": "e52146bc2e3c1b9e7db52cb8854a7fd89ade2aebd5a0006de8d9c813ce79c9b0"
+    },
+    "electronic_identity.py": {
+      "path": "/home/Wentao/Jingyuan/Houk_processed/184/pair_update_radical_v1/helpers/electronic_identity.py",
+      "sha256": "5c6e17792e2db1ad908e6956b2125ac34e2d077fa86af3e5b3daa86abf7e3170"
+    },
+    "merge_production_releases.py": {
+      "path": "/home/Wentao/Jingyuan/Houk_processed/184/pair_update_radical_v1/helpers/merge_production_releases.py",
+      "sha256": "581b25acda6833c2a73c3efb108586662e3da3fef4b6def75f811307d02f05c5"
+    },
+    "export_endpoint_pairs.py": {
+      "path": "/home/Wentao/Jingyuan/Houk_processed/184/pair_update_radical_v1/helpers/export_endpoint_pairs.py",
+      "sha256": "d33241358fb787e45a19e0fd09b2909f52acd126ddbc5bdd48be77745b823b91"
+    },
+    "validate_endpoint_pair_release.py": {
+      "path": "/home/Wentao/Jingyuan/Houk_processed/184/pair_update_radical_v1/helpers/validate_endpoint_pair_release.py",
+      "sha256": "44c6fb432ecc41e78d6454c981ca17a5c639e2ba54b1af7e8e5404435d3b8b07"
+    },
+    "reviewed_component.py": {
+      "path": "/home/Wentao/Jingyuan/Houk_processed/184/pair_update_radical_v1/helpers/reviewed_component.py",
+      "sha256": "909db358996028df6649492d85e5e219c7931adda2e3668e94f8400b7a173c2e"
+    },
+    "lewis_adapter_radical_v1.py": {
+      "path": "/home/Wentao/Jingyuan/Houk_processed/184/pair_update_radical_v1/helpers/lewis_adapter_radical_v1.py",
+      "sha256": "2fe9454c16d69c515762114bf97436a0bb5ba32dc016f1ef43af120f6365d86d"
+    },
+    "Lewis-engine-ILP-radical-v1.py": {
+      "path": "/home/Wentao/Jingyuan/Houk_processed/184/pair_update_radical_v1/helpers/Lewis-engine-ILP-radical-v1.py",
+      "sha256": "f7ff01ba496bd570c1bd77638446f1acbffa6a093355d73a32c5a9e36c9656cb"
+    },
+    "ccdc_covalent_radii.json": {
+      "path": "/home/Wentao/Jingyuan/Houk_processed/184/pair_update_radical_v1/helpers/ccdc_covalent_radii.json",
+      "sha256": "b508e311d70c834be17e6cf1b5138f490ea23ffb717f6b3994d020392af2ad73"
+    },
+    "tm_nonmetal_bond_limits.json": {
+      "path": "/home/Wentao/Jingyuan/Houk_processed/184/pair_update_radical_v1/helpers/tm_nonmetal_bond_limits.json",
+      "sha256": "1f622ff5d7f9242b588a0549dc3ec1c218f3f5fe02ac92d1f41c9553aa6606f1"
+    },
+    "batch_resources.py": {
+      "path": "/home/Wentao/Jingyuan/Houk_processed/184/pair_update_radical_v1/helpers/batch_resources.py",
+      "sha256": "96e223037df4e1a5beff5b92b58085f29ad0fbff67446c4d8910788b6d491744"
+    },
+    "fragment_construction.py": {
+      "path": "/home/Wentao/Jingyuan/Houk_processed/184/pair_update_radical_v1/helpers/fragment_construction.py",
+      "sha256": "78767981a9fc44b12a55661a8f49f48a4ede3c9d63ab059119e25ed6ad3381cc"
+    },
+    "reaction_atom_mapping.py": {
+      "path": "/home/Wentao/Jingyuan/Houk_processed/184/pair_update_radical_v1/helpers/reaction_atom_mapping.py",
+      "sha256": "d121c338dc4e6012db775f3dbcce4f794201d6e4ba8a5507d97398c568e7b872"
+    },
+    "reaction_freeze.py": {
+      "path": "/home/Wentao/Jingyuan/Houk_processed/184/pair_update_radical_v1/helpers/reaction_freeze.py",
+      "sha256": "0e3c4d453d9e9dd9b7f64137d19ab6c28409f1def20be9e8b8bc1b2e69d2c985"
+    },
+    "xtb_geometry.py": {
+      "path": "/home/Wentao/Jingyuan/Houk_processed/184/pair_update_radical_v1/helpers/xtb_geometry.py",
+      "sha256": "bd20ba59cfd7f974f8653b711c56d5fbcd9818c7dccbb4f4494324778ec47fe4"
+    },
+    "workflow_cache.py": {
+      "path": "/home/Wentao/Jingyuan/Houk_processed/184/pair_update_radical_v1/helpers/workflow_cache.py",
+      "sha256": "bdf7a37d9532c48bb530fa47d499ec1ccf5a141b5738e124c12afee977b72c33"
+    },
+    "lewis_adapter.py": {
+      "path": "/home/Wentao/Jingyuan/Houk_processed/184/pair_update_radical_v1/helpers/lewis_adapter.py",
+      "sha256": "f29a00e0a4f5c76ef73087bdc23d69622260e60654edaa22127fe70cf8ac66c5"
+    },
+    "organic_be.py": {
+      "path": "/home/Wentao/Jingyuan/Houk_processed/184/pair_update_radical_v1/helpers/organic_be.py",
+      "sha256": "3b8fc327950fa32abd0aa55bbad6ab24d2f5907911a877a90e92b37401e0f367"
+    },
+    "geometry_corrections.py": {
+      "path": "/home/Wentao/Jingyuan/Houk_processed/184/pair_update_radical_v1/helpers/geometry_corrections.py",
+      "sha256": "0c2bdb040c2715e9ccf7094027f2d365b2b274592fc04b32c587b08889ea5a3c"
+    },
+    "source_matrix_screen.py": {
+      "path": "/home/Wentao/.codex/skills/chemical-mechanism-pairs-optimized/scripts/source_matrix_screen.py",
+      "sha256": "47159100a1b5a3671cc5aff3cf8f4d7694ffb78f9580490293807c05adb1032b"
+    },
+    "validate_source_matrices.py": {
+      "path": "/home/Wentao/.codex/skills/chemical-mechanism-pairs-optimized/scripts/validate_source_matrices.py",
+      "sha256": "5f42c8f3f96404641092774fa7f35c94f9dfa09b0ab267a0c34fd00cdce3aff3"
+    },
+    "summarize_source_matrix_screen.py": {
+      "path": "/home/Wentao/.codex/skills/chemical-mechanism-pairs-optimized/scripts/summarize_source_matrix_screen.py",
+      "sha256": "48bb1be8912922df9eee5c26e6d5459fe01782fe4c7730c065e1f6ef8d8cc4f8"
+    }
+  },
+  "purpose": "Reusable versioned source-model extension; scientific gate and input decisions remain per source occurrence."
+}
