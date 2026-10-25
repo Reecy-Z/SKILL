@@ -1,0 +1,127 @@
+<style>
+html,body{height:auto!important;width:100%!important;overflow:visible!important;background:#fff!important}
+#app{display:flex!important;flex-direction:column!important;gap:10px;width:100%!important;height:auto!important;padding:12px;min-width:0}
+#panel,#status{display:none!important}
+#viewer{flex:none;min-width:0;width:100%;height:440px;background:#fff!important}
+#plot{width:100%;height:100%}
+#loading{background:rgba(255,255,255,.85)}
+#loading-text{color:#475569}
+#compact-heading{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding-right:90px}
+#compact-heading h2{font:500 16px system-ui;margin:0;color:#1f2937}
+#compact-count{font:400 12px system-ui;color:#64748b;max-width:100%;overflow-wrap:anywhere}
+#compact-tools{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;min-width:0}
+#compact-tools label{display:inline-flex;align-items:center;gap:6px;font:400 13px system-ui;color:#334155;min-height:30px}
+#compact-tools input{width:15px;height:15px}
+#compact-tools button{font:400 13px system-ui;padding:5px 10px;border:1px solid #d0dae8;border-radius:6px;background:#fff;color:#334155;min-height:30px}
+#compact-tools button:disabled{opacity:.5}
+.compact-detail{font:400 13px system-ui;color:#475569}
+.compact-detail summary{display:list-item;min-height:28px;max-width:100%}
+.compact-detail[open] summary{margin-bottom:8px}
+#compact-note-text{white-space:normal;overflow-wrap:anywhere;padding:0 0 6px;line-height:1.5}
+#compact-settings-body{display:flex;gap:12px 20px;flex-wrap:wrap;align-items:center;min-width:0}
+#compact-settings-body .ctrl-row{margin:0!important;min-height:32px;max-width:100%}
+#compact-settings-body select{max-width:100%;font:400 12px system-ui}
+#compact-settings-body .ctrl-label{font:400 12px system-ui}
+#toast{position:absolute;bottom:8px;max-width:calc(100% - 24px);white-space:normal}
+@media(max-width:520px){
+  #app{padding:8px;gap:8px}
+  #viewer{height:360px}
+  #compact-tools{gap:6px 12px}
+  #compact-tools label,#compact-tools button{min-height:36px}
+}
+@media(pointer:coarse){#compact-tools label,#compact-tools button{min-height:44px}}
+</style>
+<script>
+function setupCompactViewer(payload, title, note) {
+  const app=document.getElementById('app');
+  const viewer=document.getElementById('viewer');
+  const heading=document.createElement('div');
+  heading.id='compact-heading';
+  const name=document.createElement('h2');name.textContent=title;
+  const count=document.createElement('span');count.id='compact-count';
+  const kind=payload.view_mode==='coordinates'?'仅坐标 · 未提供键':payload.view_mode==='connectivity'?'提供的连接关系':payload.view_mode==='source_interpretation'?'原文配位示意':'Lewis 表示';
+  count.textContent=payload.atoms.length+' 原子 · '+payload.atoms.filter(a=>a==='H').length+' H · '+kind;
+  heading.append(name,count);
+  const tools=document.createElement('div');tools.id='compact-tools';
+  tools.setAttribute('role','group');tools.setAttribute('aria-label','三维显示');
+  function toggle(id,label,checked,onchange) {
+    const wrap=document.createElement('label');
+    const input=document.createElement('input');input.type='checkbox';input.id=id;input.checked=checked;
+    input.addEventListener('change',()=>onchange(input.checked));
+    wrap.append(input,document.createTextNode(label));tools.append(wrap);return input;
+  }
+  toggle('compact-hydrogens','氢原子',true,visible=>{
+    document.getElementById('hide-H').checked=!visible;
+    document.getElementById('sym3d-show-H').checked=visible;applyHideH();
+  });
+  toggle('compact-labels','原子编号',false,visible=>{
+    document.getElementById('show-labels').checked=visible;
+    document.getElementById('show-numbers').checked=visible;
+    // Labels on heavy atoms only; H numbering remains available on hover.
+    document.getElementById('label-atoms').value=payload.atoms.map((s,i)=>s==='H'?null:i+1).filter(Boolean).join(',');
+    visualize();
+  });
+  const arrows=toggle('compact-arrows','配位箭头',true,visible=>{
+    document.getElementById('show-dative').checked=visible;visualize();
+  });
+  if(!payload.dative_bonds.length)arrows.parentElement.hidden=true;
+  const reset=document.createElement('button');reset.type='button';reset.textContent='复位';reset.addEventListener('click',resetCamera);tools.append(reset);
+  const save=document.createElement('button');save.type='button';save.textContent='保存图片';save.addEventListener('click',()=>saveImage());tools.append(save);
+  app.insertBefore(heading,viewer);app.insertBefore(tools,viewer);
+  const settings=document.createElement('details');settings.className='compact-detail';settings.id='compact-settings';
+  const summary=document.createElement('summary');summary.textContent='显示设置';
+  const settingsBody=document.createElement('div');settingsBody.id='compact-settings-body';
+  settings.append(summary,settingsBody);
+  for(const id of ['mol-style','atom-size','label-size','arrow-width']) {
+    const control=document.getElementById(id);settingsBody.append(control.closest('.ctrl-row'));
+  }
+  app.append(settings);
+  if(note) {
+    const details=document.createElement('details');details.className='compact-detail';details.id='compact-source-note';
+    const summary=document.createElement('summary');summary.textContent='来源说明';
+    const text=document.createElement('div');text.id='compact-note-text';text.textContent=note;
+    details.append(summary,text);app.append(details);
+  }
+  document.getElementById('mol-style').value='ball_stick_dark';
+  document.getElementById('sym3d-show-H').checked=true;
+  document.getElementById('atom-size').value='75';document.getElementById('atom-size-val').textContent='75%';
+  document.getElementById('show-labels').checked=false;document.getElementById('show-numbers').checked=false;
+  // Adapt only display layout. Coordinates, input atom order and chemistry stay untouched.
+  const originalBuildFigure=buildFigure;
+  buildFigure=function() {
+    const figure=originalBuildFigure();
+    figure.layout.showlegend=false;
+    figure.layout.margin={l:16,r:16,t:16,b:16};
+    return figure;
+  };
+  // Observer delivery is a read phase: queue Plotly's DOM writes for the next
+  // animation frame, and resize only when the actual canvas dimensions change.
+  let plotFrame=0,lastPlotWidth=0,lastPlotHeight=0;
+  const resize=new ResizeObserver(()=>{
+    if(plotFrame)return;
+    plotFrame=requestAnimationFrame(()=>{
+      plotFrame=0;
+      const {width,height}=viewer.getBoundingClientRect();
+      if(!plotInit||width<=0||height<=0)return;
+      if(Math.abs(width-lastPlotWidth)<1&&Math.abs(height-lastPlotHeight)<1)return;
+      lastPlotWidth=width;lastPlotHeight=height;
+      Plotly.Plots.resize(document.getElementById('plot'));
+    });
+  });
+  resize.observe(viewer);
+  // Opaque chat sandboxes may prevent the parent from reading the srcdoc DOM.
+  // Send only measured display height; no coordinates or chemistry leave the frame.
+  let heightFrame=0,lastReportedHeight=0;
+  const reportHeight=()=>{
+    if(heightFrame||window.parent===window)return;
+    heightFrame=requestAnimationFrame(()=>{
+      heightFrame=0;
+      const height=Math.ceil(app.getBoundingClientRect().height+2);
+      if(height===lastReportedHeight)return;
+      lastReportedHeight=height;
+      window.parent.postMessage({type:'complex-viewer-height',height},'*');
+    });
+  };
+  const heightObserver=new ResizeObserver(reportHeight);heightObserver.observe(app);reportHeight();
+}
+</script>

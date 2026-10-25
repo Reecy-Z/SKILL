@@ -1,2 +1,2 @@
-# Preserve the imported skill bytes, including existing line endings.
-chemical-mechanism-pairs-optimized/** -text
+# Preserve skill source/resource bytes, including existing line endings.
+*/** -text

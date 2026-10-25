@@ -1,0 +1,68 @@
+<div id="__ROOT_ID__">
+__VIEWERS__
+</div>
+<style>
+#__ROOT_ID__{width:100%;min-width:0}
+#__ROOT_ID__ iframe{display:block;width:100%;height:640px;border:0}
+</style>
+<script>
+(()=>{
+  const root=document.getElementById('__ROOT_ID__');
+  const frames=Array.from(root.querySelectorAll('iframe'));
+  const pendingHeights=new WeakMap();
+  const setFrameHeight=(frame,height)=>{
+    if(!Number.isFinite(height)||height<240||height>4000)return;
+    let pending=pendingHeights.get(frame);
+    if(!pending){pending={height:0,animation:0};pendingHeights.set(frame,pending);}
+    pending.height=Math.ceil(height);
+    if(pending.animation)return;
+    pending.animation=requestAnimationFrame(()=>{
+      pending.animation=0;
+      const value=pending.height+'px';
+      if(frame.style.height!==value)frame.style.height=value;
+    });
+  };
+  window.addEventListener('message',event=>{
+    if(event.data?.type!=='complex-viewer-height')return;
+    const frame=frames.find(item=>item.contentWindow===event.source);
+    const height=event.data.height;
+    if(frame)setFrameHeight(frame,height);
+  });
+  let restoring=false;
+  const controls=['compact-hydrogens','compact-labels','compact-arrows'];
+  const restore=snapshot=>{
+    const saved=snapshot?.privateContent?.views;
+    if(!Array.isArray(saved))return;
+    restoring=true;
+    try{frames.forEach((frame,index)=>{
+      const doc=frame.contentDocument;
+      controls.forEach(id=>{
+        const el=doc?.getElementById(id),value=saved[index]?.[id];
+        if(el&&typeof value==='boolean'&&el.checked!==value){el.checked=value;el.dispatchEvent(new Event('change',{bubbles:true}));}
+      });
+    });}catch(e){}finally{restoring=false;}
+  };
+  const remember=()=>{
+    if(restoring||!window.openai?.setWidgetState)return;
+    try{
+      const views=frames.map(frame=>Object.fromEntries(controls.map(id=>[id,frame.contentDocument?.getElementById(id)?.checked])));
+      window.openai.setWidgetState({modelContent:{molecules:frames.map(frame=>frame.title)},privateContent:{views}}).catch(()=>{});
+    }catch(e){}
+  };
+  for(const frame of frames) {
+    const attach=()=>{
+      try {
+        const doc=frame.contentDocument;
+        if(!doc||!doc.getElementById('app'))return;
+        // Initial fallback only. The child reports later content-height changes;
+        // do not observe its app from the parent and write back during delivery.
+        setFrameHeight(frame,doc.getElementById('app').getBoundingClientRect().height+2);
+        doc.addEventListener('change',remember);
+        restore(window.openai?.widgetState);
+      }catch(e){/* Fixed fallback fits the collapsed view when host frame access is restricted. */}
+    };
+    frame.addEventListener('load',attach);attach();
+  }
+  window.addEventListener('openai:set_globals',event=>restore(event.detail?.globals?.widgetState));
+})();
+</script>
