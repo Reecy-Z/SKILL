@@ -23,8 +23,8 @@ def main():
             a.output.mkdir(parents=True,exist_ok=True);(a.output/'pair.json').write_text(json.dumps(r,ensure_ascii=False,indent=2)+'\n')
             for side in ['reactant','product']:
                 e=r[side];q,m=e['total_charge'],e['multiplicity'];prefix=f'{side}__q{q:+d}__M{m}'
-                source_kind='source_assembly' if e.get('component_count',1)>1 else 'constructed' if e['source'].get('geometry_origin')=='user_authorized_SMILES_constructed_fragment' else 'published'
-                for kind,key in [(source_kind,'source_coordinates_angstrom'),('GFN2','coordinates_angstrom')]:
+                source_kind='source_assembly' if e.get('component_count',1)>1 else 'constructed' if e['source'].get('geometry_origin')=='user_authorized_SMILES_constructed_fragment' else 'source_reference'
+                for kind,key in [(source_kind,'source_coordinates_angstrom'),(e.get('optimization',{}).get('method') or 'optimized','coordinates_angstrom')]:
                     (a.output/f'{prefix}__{kind}.xyz').write_text(str(len(e['symbols']))+f'\n{a.pair_id} q={q} M={m} {kind}\n'+''.join(s+' '+' '.join(f'{v:.12f}' for v in xyz)+'\n' for s,xyz in zip(e['symbols'],e[key])))
                 (a.output/f'{prefix}__TMC_BE.json').write_text(json.dumps(e['tmc_be'],indent=2)+'\n')
                 (a.output/f'{prefix}__source_TMC_BE.json').write_text(json.dumps(e['source_tmc_be'],indent=2)+'\n')

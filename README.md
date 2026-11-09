@@ -6,7 +6,7 @@
 
 | SKILL | 功能 | 使用说明 |
 |---|---|---|
-| [chemical-mechanism-pairs-optimized](chemical-mechanism-pairs-optimized/SKILL.md) | 从化学论文提取来源审查的反应 pair、TMC-BE、R/P 结构及真实 TS，导出和校验 LMDB；内置 Lewis 引擎与数据 | [安装、依赖和验证](chemical-mechanism-pairs-optimized/README.md) |
+| [chemical-mechanism-pairs-optimized](chemical-mechanism-pairs-optimized/SKILL.md) | 来源审阅、完整 pathway 补齐、受约束 g-xTB 端点恢复与 LMDB 发布；内置 Lewis 引擎与数据 | [规范入口](chemical-mechanism-pairs-optimized/SKILL.md) |
 | [complex-3d-viewer](complex-3d-viewer/SKILL.md) | 分子和过渡金属配合物的交互式 3D 显示，支持 XYZ、显式共价键/配位箭头、结构对比及 HTML 输出 | [使用与依赖](complex-3d-viewer/README.md) |
 
 ## 安装
@@ -34,9 +34,9 @@ for skill in SKILL/*; do
 done
 ```
 
-上述命令适用于 Linux/macOS 和 Windows WSL。更新已有同名技能时，先保留旧版本，再替换目录。个人技能目录与发现规则见 [Codex 官方文档](https://learn.chatgpt.com/docs/build-skills)；若安装后未显示，重新打开会话或重启 Codex。
+上述命令适用于 Linux/macOS 和 Windows WSL。更新已有同名技能时，使用新版本完整替换技能目录，避免残留已移除的旧文件。个人技能目录与发现规则见 [Codex 官方文档](https://learn.chatgpt.com/docs/build-skills)；若安装后未显示，重新打开会话或重启 Codex。
 
-依赖按技能分别配置：机理提取技能提供 `requirements.txt`；3D viewer 生成 HTML 只需 Python 标准库，浏览器显示默认通过 CDN 加载 Plotly，也支持指定本地 Plotly JS 生成离线页面。具体操作见各技能的 README。
+依赖按技能分别配置：机理提取技能提供 `requirements.txt`，规范及命令从其 `SKILL.md` 进入；3D viewer 的使用与依赖见其 README。每项机理规则集中在对应的权威文档，首页仅提供入口。
 
 ## 调用
 
@@ -61,7 +61,6 @@ SKILL/
 ├── SKILL_CONTENTS.sha256
 ├── chemical-mechanism-pairs-optimized/
 │   ├── SKILL.md
-│   ├── README.md
 │   ├── requirements.txt
 │   ├── agents/
 │   ├── references/

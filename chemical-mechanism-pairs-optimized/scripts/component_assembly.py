@@ -9,7 +9,7 @@ source frame; other components are translated (never rotated) along +x. One
 translation per component serves both its published and optimized geometry.
 
 There is no joint quantum calculation here. The returned total energy, when
-available, is the sum of isolated-component GFN2 energies. Combined published
+available, is the sum of isolated-component energies. Combined published
 coordinates are explicitly a derived placement, not a reported molecular pose.
 """
 
@@ -24,6 +24,7 @@ from typing import Any
 
 import numpy as np
 from reaction_freeze import checked_extra
+from adaptive_freeze import checked_adaptive
 from rdkit import Chem
 
 
@@ -132,12 +133,12 @@ def _component(component: dict, index: int) -> dict:
     for metal in metals:
         expected_frozen.update(np.flatnonzero((source_matrix[metal] > 0) | (source_matrix[:, metal] > 0)).tolist())
     expected_frozen.update(checked_extra(component.get("optimization", {}).get("reaction_freeze"), n))
+    expected_frozen.update(checked_adaptive(component.get("optimization", {}), component["lewis_source"]["tmc_be"], expected_frozen))
     if set(frozen) != expected_frozen:
         raise ValueError(f"component {index} fixed atom set must match its full metal coordination shell")
     optimization = component.get("optimization", {})
-    for flag in ("scc_converged", "optimization_converged", "frozen_verified"):
-        if optimization.get(flag) is not True:
-            raise ValueError(f"component {index} lacks verified {flag}")
+    from geometry_checks import check_quantum
+    check_quantum(optimization, n)
     frozen_drift = float(np.linalg.norm(geometries["coordinates_angstrom"][frozen] -
                                      geometries["source_coordinates_angstrom"][frozen], axis=1).max()) if frozen else 0.0
     if frozen_drift > 1e-6:
@@ -381,9 +382,11 @@ def assemble_components(component_results, endpoint_id=None, minimum_gap_angstro
                             if all(isinstance(e, (int, float)) and not isinstance(e, bool) and math.isfinite(e)
                                    for e in energies) else None)
     optimization = dict(**energy_sums, optimizer_engine="isolated_component_optimizations_then_translation",
-                        energy_definition="sum_of_isolated_component_GFN2_energies_no_intercomponent_interaction",
+                        energy_definition="sum_of_isolated_component_energies_no_intercomponent_interaction",
+                        component_methods=[c["original"]["optimization"].get("method", "historical_unspecified") for c in components],
                         joint_optimization_performed=False, scc_converged=True,
-                        optimization_converged=True, frozen_verified=True,
+                        optimization_converged=True if all(c["original"]["optimization"].get("optimization_converged") is True for c in components) else None,
+                        component_atom_counts=[c["n"] for c in components], frozen_verified=True,
                         frozen_max_displacement_angstrom=max(c["frozen_drift"] for c in components),
                         component_optimizations=[copy.deepcopy(c["original"]["optimization"]) for c in components],
                         command=None, xtb_version=sorted({str(c["original"]["optimization"].get("xtb_version"))
@@ -413,4 +416,18 @@ def assemble_components(component_results, endpoint_id=None, minimum_gap_angstro
     result["input_hash"] = _digest({"version": ASSEMBLY_VERSION, "component_inputs": records,
                                      "state": state, "gap": gap})
     json.dumps(result, allow_nan=False)
+    if all(c['original'].get('graph_identity') is not None for c in components):
+        identity = {'reviewed': True, 'atom_stereo': [], 'components': []}
+        isotopes = []; offset = 0
+        for c in components:
+            original = c['original']; item = original['graph_identity']
+            identity['reviewed'] = identity['reviewed'] and item.get('reviewed') is True
+            identity['atom_stereo'].extend(copy.deepcopy(item['atom_stereo']))
+            for part in item['components']:
+                part = copy.deepcopy(part)
+                part['atom_indices_0based'] = [offset+i for i in part['atom_indices_0based']]
+                identity['components'].append(part)
+            isotopes.extend(original.get('isotopes', [0]*c['n'])); offset += c['n']
+        result['graph_identity'] = identity
+        result['isotopes'] = isotopes
     return result

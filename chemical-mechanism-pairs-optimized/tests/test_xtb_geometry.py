@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Integration checks for the reusable gas-phase constrained xTB runner.
+"""Integration checks for the reusable gas-phase constrained g-xTB runner.
 
 Run with an environment containing this skill's Python dependencies.
-The real-water check requires the installed xTB executable; everything is
+The real-water check requires the installed g-xTB executable; everything is
 created in temporary directories and no corpus structures are touched.
 """
 
@@ -45,8 +45,9 @@ class XtbGeometryTests(unittest.TestCase):
             self.assertGreater(np.linalg.norm(output[1:] - coordinates[1:]), 0.01)
             self.assertLess(result["energy_hartree"], result["initial_energy_hartree"])
             control = Path(result["artifacts"]["xcontrol.inp"]).read_text()
-            self.assertEqual(control, "$fix\n  atoms: 1\n$end\n$opt\n  engine=inertial\n$end\n")
-            self.assertEqual(result["optimizer_engine"], "inertial")
+            self.assertIn("$fix\n  atoms: 1\n$end\n", control)
+            self.assertIn("--gxtb", result["command"])
+            self.assertNotIn("--uhf", result["command"])
             self.assertNotIn("--alpb", result["command"])
             self.assertNotIn("--gbsa", result["command"])
             self.assertEqual(sentinel.read_text(), "caller-owned file")
@@ -66,10 +67,11 @@ class XtbGeometryTests(unittest.TestCase):
         coordinates = np.array([[1.25, -0.3, 0.4], [2.45, -0.3, 0.4], [0.85, 0.85, 0.4]])
         with tempfile.TemporaryDirectory(prefix="xtb_all_fixed_test_") as folder:
             result = run_xtb(["O", "H", "H"], coordinates, 0, 1, [0, 1, 2], folder, timeout_s=60)
-            self.assertTrue(result["ok"], result)
-            self.assertTrue(result["optimization_converged"])
+            self.assertFalse(result["ok"])
+            self.assertEqual(result["status"], "no_free_atoms")
             self.assertEqual(result["movable_atom_count"], 0)
-            self.assertTrue(np.allclose(result["coordinates_angstrom"], coordinates, atol=1e-6, rtol=0))
+            self.assertIsNone(result["run_directory"])
+            self.assertIsNone(result["coordinates_angstrom"])
 
     def test_real_rhodium_shell_fixed_without_coordinate_drift(self):
         # Source regression: Houk paper 005, structure 1 (ja048739m SI),
@@ -106,7 +108,7 @@ class XtbGeometryTests(unittest.TestCase):
 
     def test_missing_executable_is_explicit(self):
         with tempfile.TemporaryDirectory(prefix="xtb_missing_test_") as folder:
-            with patch.dict(os.environ, {"XTB_EXECUTABLE": str(Path(folder) / "missing_xtb")}):
+            with patch.dict(os.environ, {"GXTB_EXECUTABLE": str(Path(folder) / "missing_xtb")}):
                 result = run_xtb(["H", "H"], [[0, 0, 0], [0, 0, 0.75]], 0, 1, [], folder)
             self.assertEqual(result["status"], "missing_executable")
             self.assertFalse(result["ok"])
@@ -118,7 +120,7 @@ class XtbGeometryTests(unittest.TestCase):
             executable = Path(folder) / "slow_xtb"
             executable.write_text("#!/bin/sh\nsleep 30 &\nwait\n", encoding="utf-8")
             executable.chmod(0o700)
-            with patch.dict(os.environ, {"XTB_EXECUTABLE": str(executable)}):
+            with patch.dict(os.environ, {"GXTB_EXECUTABLE": str(executable)}):
                 result = run_xtb(["H", "H"], [[0, 0, 0], [0, 0, 0.75]], 0, 1, [], folder,
                                  timeout_s=0.1)
             self.assertEqual(result["status"], "timeout")

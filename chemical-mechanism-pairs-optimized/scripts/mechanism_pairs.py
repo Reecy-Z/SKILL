@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Source-reviewed explicit-H elementary-step pairs; no coordinate-adjacency inference."""
 from __future__ import annotations
+from adaptive_freeze import checked_adaptive
 import copy
 from collections import Counter
 from datetime import datetime, timezone
@@ -169,11 +170,18 @@ def endpoint_record(e,perm):
       'source_tmc_be':{'B':np.array(source['B'])[np.ix_(p,p)].tolist(),'electron_count_mask':np.array(source['electron_count_mask'])[np.ix_(p,p)].tolist()},
       'native_source_tmc_be_sha256':digest({k:source[k] for k in ('B','electron_count_mask')}),
       'native_tmc_be_sha256':digest({k:b[k] for k in ('B','electron_count_mask')}),
-      'optimization':{k:e['optimization'].get(k) for k in ['energy_hartree','initial_energy_hartree','optimizer_engine','scc_converged','optimization_converged','frozen_verified','frozen_max_displacement_angstrom','command','xtb_version','energy_definition','joint_optimization_performed','component_optimizations'] + (['reaction_freeze'] if e['optimization'].get('reaction_freeze') else [])},
+      'optimization':{k:e['optimization'].get(k) for k in ['energy_hartree','initial_energy_hartree','optimizer_engine','scc_converged','optimization_converged','frozen_verified','frozen_max_displacement_angstrom','command','xtb_version','energy_definition','joint_optimization_performed','component_optimizations','method','component_methods','frozen_indices_0based','adaptive_freeze_policy','initial_frozen_indices_0based','supplemental_frozen_indices_0based','adaptive_attempt_count','adaptive_source_be','adaptive_freeze_trace','adaptive_single_atom','optimization_requested','geometry_optimization_applicability','status','atom_order_preserved','component_atom_counts'] + (['reaction_freeze'] if e['optimization'].get('reaction_freeze') else [])},
       'postoptimization_identity_check':e['postoptimization_identity_check']}
     # Odd nonmetal diagonal is the formal localized radical, not a metal spin.
     for field,be in [('tmc_be',b),('source_tmc_be',source)]:
         record[field]['radical_electrons']=[int(be['B'][i][i])%2 if e['symbols'][i] not in TM else 0 for i in p]
+    if e.get('graph_identity') is not None:
+        identity=copy.deepcopy(e['graph_identity'])
+        identity['atom_stereo']=[identity['atom_stereo'][i] for i in p]
+        for component in identity['components']:
+            component['atom_indices_0based']=[inv[i] for i in component['atom_indices_0based']]
+        record['graph_identity']=identity
+    if 'isotopes' in e:record['isotopes']=[e['isotopes'][i] for i in p]
     assembly=e.get('component_assembly')
     record.update(component_count=len(assembly['components']) if assembly else 1,
                   component_endpoint_ids=[c['endpoint_id'] for c in assembly['components']] if assembly else [e['endpoint_id']],
@@ -290,9 +298,18 @@ def validate_pair(pair):
                 proof=component['optimization'].get('reaction_freeze')
                 if proof:
                     expected_frozen.update(component['common_atom_indices_0based'][i] for i in checked_extra(proof,component['atom_count']))
+        if e.get('component_count',1)>1:
+            for component in e['component_assembly']['components']:
+                expected_frozen.update(component['common_atom_indices_0based'][i] for i in checked_adaptive(component['optimization']))
+        else:
+            native_be={k:np.array(e['source_tmc_be'][k])[np.ix_(inverse,inverse)].tolist() for k in ('B','electron_count_mask')}
+            native_initial={e['source_permutation_0based'][i] for i in expected_frozen}
+            extra=checked_adaptive(e['optimization'],native_be,native_initial)
+            expected_frozen.update(int(np.flatnonzero(np.array(e['source_permutation_0based'])==i)[0]) for i in extra)
         if metals:assert sorted(frozen)==sorted(expected_frozen)
         if frozen:assert float(np.max(np.linalg.norm(coords[frozen]-source[frozen],axis=1)))<=1e-6
-        assert e['optimization']['scc_converged'] and e['optimization']['optimization_converged'] and e['optimization']['frozen_verified']
+        from geometry_checks import check_quantum
+        check_quantum(e['optimization'], n)
         if e.get('component_count',1)>1:
             membership=np.array(e['component_index_per_atom'])
             placement=e['component_assembly'];components=placement['components']
@@ -302,7 +319,7 @@ def validate_pair(pair):
             assert placement['geometry_is_derived_assembly'] and not placement['joint_pose_source_supported']
             assert placement['minimum_gap_angstrom']==COMPONENT_GAP_ANGSTROM
             assert e['optimization']['joint_optimization_performed'] is False
-            assert e['optimization']['energy_definition']=='sum_of_isolated_component_GFN2_energies_no_intercomponent_interaction'
+            assert e['optimization']['energy_definition'] in ('sum_of_isolated_component_GFN2_energies_no_intercomponent_interaction','sum_of_isolated_component_energies_no_intercomponent_interaction')
             cross=membership[:,None]!=membership[None,:]
             for name in ['source_tmc_be','tmc_be']:
                 for key in ['B','electron_count_mask']:assert np.all(np.array(e[name][key])[cross]==0)
@@ -381,7 +398,9 @@ def validate_native_reaction_freeze(out,native):
         assert base[key]==native[key],f'Reaction freeze changed native source/state: {key}'
     assert base['lewis_source']['tmc_be']==native['lewis_source']['tmc_be']
     core=set(native['lewis_source']['frozen_indices_0based'])
-    assert set(native['frozen_indices_0based'])==core|checked_extra(proof,len(native['symbols']))
+    initial=core|checked_extra(proof,len(native['symbols']))
+    extra=checked_adaptive(native['optimization'],native['lewis_source']['tmc_be'],initial)
+    assert set(native['frozen_indices_0based'])==initial|extra
 
 
 def validate(out):

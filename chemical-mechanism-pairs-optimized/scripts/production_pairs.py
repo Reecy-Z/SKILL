@@ -193,7 +193,7 @@ def verify_spectator_mapping(candidate, sources, permutation):
 def helper_hashes(engine):
     return {'engine_sha256': mp.file_hash(engine), 'engine_assets': {name: mp.file_hash(Path(engine).parent/name) if (Path(engine).parent/name).is_file() else None for name in ('ccdc_covalent_radii.json','tm_nonmetal_bond_limits.json')}, 'workflow_cache_sha256': mp.file_hash(HERE/'workflow_cache.py'), 'production_helper_sha256': mp.file_hash(__file__),
             **{name: mp.file_hash(HERE / (name + '.py')) for name in
-               ('lewis_adapter', 'reviewed_lewis_adapter', 'reviewed_component', 'organic_be', 'fragment_construction', 'reaction_atom_mapping', 'reaction_freeze', 'xtb_geometry', 'mechanism_pairs', 'component_assembly', 'electronic_identity')}}
+               ('lewis_adapter', 'reviewed_lewis_adapter', 'reviewed_component', 'organic_be', 'fragment_construction', 'reaction_atom_mapping', 'reaction_freeze', 'xtb_geometry', 'mechanism_pairs', 'component_assembly', 'electronic_identity', 'adaptive_freeze', 'geometry_checks', 'reviewed_comparison')}}
 
 
 def build_source(e, receipt, out, engine, timeout, hashes):
@@ -408,36 +408,31 @@ def process_variant(e, sources, plan_sha, out, engine, xtb_executable, timeout=6
          'production_policy': POLICY, 'production_plan_sha256': plan_sha,
          'production_gate_receipt': e['production_gate_receipt'],
          'xtb_executable': str(Path(xtb_executable).resolve()), 'xtb_executable_sha256': mp.file_hash(xtb_executable)}
+    for field in ('graph_identity', 'isotopes'):
+        if field in e:r[field] = copy.deepcopy(e[field])
     q, m = e['state']['total_charge'], e['state']['multiplicity']
-    quantum = run_xtb(e['symbols'], e['source_coordinates_angstrom'], q, m, frozen, cache / 'quantum',
-                      threads=1, timeout_s=timeout, optimize=True)
-    quantum['reaction_freeze'] = copy.deepcopy(proof)
+    from adaptive_freeze import optimize_preserving_bonding
+    quantum, after, attempts, failure = optimize_preserving_bonding(
+        e, before, frozen, cache, engine, timeout, run_xtb, build_reviewed_component)
+    r['adaptive_freeze_attempts'] = attempts
     r['optimization'] = quantum
-    if not quantum['ok']:
-        r.update(status='fail', reason='optimization_' + quantum['status']); mp.save(path, r); return r
-    args = (e['symbols'], quantum['coordinates_angstrom'], q, m, cache / 'lewis_optimized')
-    after = build_reviewed_component(e, quantum['coordinates_angstrom'], cache / 'lewis_optimized', engine, min(timeout,90), phase='optimized')
     r['lewis_optimized'] = after
-    if after['status'] != 'ok':
-        r.update(status='fail', reason='lewis_optimized_' + after.get('error_code', 'failed')); mp.save(path, r); return r
+    if failure:
+        r.update(status='fail', reason=failure); mp.save(path, r); return r
+    quantum['reaction_freeze'] = copy.deepcopy(proof)
+    frozen = quantum['frozen_indices_0based']
+    r['postoptimization_identity_check'] = {'source_B_and_mask_equal': True,
+        'raw_equality': 'raw_tmc_be' not in after,
+        'reviewed_normalization': after.get('reviewed_normalization')}
     if e['source'].get('geometry_origin') == CONSTRUCTION_PROVENANCE:
         identity = validate_constructed_fragment_graph(e['symbols'], after['tmc_be'], e['source'])
         r['constructed_optimized_identity_check'] = identity
         if not identity['ok']:
             r.update(status='fail', reason='constructed_optimized_graph_mismatch'); mp.save(path, r); return r
-    cov0, d0 = mp.topology(before['tmc_be']); cov1, d1 = mp.topology(after['tmc_be'])
-    heavy = np.array(e['symbols']) != 'H'; hh = heavy[:, None] & heavy[None, :]
-    check = {'heavy_covalent_connectivity_changes': np.argwhere(np.triu((cov0 != cov1) & hh, 1)).tolist(),
-             'directed_coordination_changes': np.argwhere(d0 != d1).tolist(),
-             'hydrogen_connectivity_changes': np.argwhere(np.triu((cov0 != cov1) & ~hh, 1)).tolist(),
-             'exact_matrix_changed': before['tmc_be']['B'] != after['tmc_be']['B']}
-    r['postoptimization_identity_check'] = check
-    if any(check[k] for k in ('heavy_covalent_connectivity_changes', 'directed_coordination_changes', 'hydrogen_connectivity_changes')):
-        r.update(status='fail', reason='optimization_changed_intermediate_connectivity'); mp.save(path, r); return r
     r.update(status='ok', atomic_numbers=before['atomic_numbers'], electron_counts=before['electron_counts'],
              frozen_indices_0based=frozen, coordinates_angstrom=quantum['coordinates_angstrom'])
     mp.write_xyz(cache / 'source.xyz', e['symbols'], e['source_coordinates_angstrom'], f"{e['label']} source; q={q} M={m}")
-    mp.write_xyz(cache / 'optimized.xyz', e['symbols'], r['coordinates_angstrom'], f"{e['label']} constrained GFN2; q={q} M={m}")
+    mp.write_xyz(cache / 'optimized.xyz', e['symbols'], r['coordinates_angstrom'], f"{e['label']} constrained g-xTB; q={q} M={m}")
     mp.save(path, r)
     return r
 
@@ -507,7 +502,7 @@ def export(out):
                 e = pair[side]
                 folder = out / 'pair_xyz' / pair['pair_id'].replace(':', '_')
                 mp.write_xyz(folder / f"{side}__q{e['total_charge']:+d}__M{e['multiplicity']}.xyz", e['symbols'],
-                             e['coordinates_angstrom'], f"{pair['pair_id']} {side}; constrained GFN2 gas; q={e['total_charge']} M={e['multiplicity']}")
+                             e['coordinates_angstrom'], f"{pair['pair_id']} {side}; constrained g-xTB gas; q={e['total_charge']} M={e['multiplicity']}")
         summary = {**manifest, 'updated_utc': mp.stamp(), 'accepted_pairs': len(accepted), 'failed_planned_pairs': len(failed),
                    'endpoint_status_counts': dict(Counter(r['status'] for r in results.values())),
                    'scope_limitation': 'Only individually source-reviewed reaction edges; structure candidates are not validated pairs.'}
@@ -544,7 +539,7 @@ def run(out, xtb_executable, workers=1, timeout=600, cleanup=True):
         workers=auto_worker_count(max(1,sum(len(p['variant_entries']) for p in plans)),threads=1)
     executable = Path(xtb_executable).resolve()
     _require(executable.is_file() and os.access(executable, os.X_OK), 'xtb_executable_missing')
-    os.environ['XTB_EXECUTABLE'] = str(executable)
+    os.environ['GXTB_EXECUTABLE'] = str(executable)
     mp._limit_numeric_threads()
     all_sources = {}
     for p in plans:
@@ -583,7 +578,7 @@ def main():
     p.add_argument('--engine', default=str(REVIEWED_ENGINE_PATH)); p.add_argument('--workers', type=int, default=0)
     p.add_argument('--timeout', type=int, default=600); p.add_argument('--limit', type=int, default=0)
     p = sub.add_parser('run'); p.add_argument('--output', type=Path, required=True)
-    p.add_argument('--xtb-executable', required=True); p.add_argument('--workers', type=int, default=0)
+    p.add_argument('--gxtb-executable', '--xtb-executable', dest='xtb_executable', default=os.environ.get('GXTB_EXECUTABLE', shutil.which('gxtb'))); p.add_argument('--workers', type=int, default=0)
     p.add_argument('--timeout', type=int, default=600); p.add_argument('--keep-intermediates', action='store_true')
     for name in ('export', 'validate'):
         p = sub.add_parser(name); p.add_argument('--output', type=Path, required=True)

@@ -2,8 +2,8 @@
 """User-authorized explicit-H acid/base fragment construction.
 
 This creates an initial geometry from a specified chemical identity.  It does
-not perform GFN2, infer a missing reagent, or claim coordinates from a paper.
-The endpoint worker must still solve the actual Lewis ILP and optimize GFN2.
+not perform g-xTB, infer a missing reagent, or claim coordinates from a paper.
+The endpoint worker must still solve the actual Lewis ILP and qualify with independent g-xTB.
 """
 from __future__ import annotations
 

@@ -4,3 +4,4 @@ rdkit
 lmdb
 threadpoolctl
 pulp==3.3.2
+networkx>=3.0

@@ -218,7 +218,7 @@ def physical_request(symbols, coordinates, charge, multiplicity, frozen,
     return {'symbols': symbols, 'coordinates_angstrom': coordinates,
             'total_charge': charge, 'multiplicity': multiplicity,
             'frozen_indices_0based': sorted(set(frozen)), 'optimize': bool(optimize),
-            'threads': threads, 'timeout_s': timeout, 'method': 'GFN2-xTB', 'phase': 'gas',
+            'threads': threads, 'timeout_s': timeout, 'method': 'g-xTB', 'phase': 'gas',
             'executable_sha256': file_sha(executable), 'helper_sha256': file_sha(helper),
             'cache_implementation_sha256': file_sha(__file__),
             'environment': environment, 'parameter_files': parameter_files,
@@ -260,7 +260,7 @@ def cached_xtb(compute, symbols, coordinates, charge, multiplicity, frozen, work
         return compute(symbols, coordinates, charge, multiplicity, frozen, workdir, threads, timeout_s, optimize)
     # Materialize iterators once; invalid requests retain the original helper's diagnostics.
     symbols, coordinates, frozen = list(symbols), list(coordinates), list(frozen)
-    executable = shutil.which(os.environ.get('XTB_EXECUTABLE', default_executable))
+    executable = shutil.which(os.environ.get('GXTB_EXECUTABLE', default_executable))
     try:
         if not executable:
             raise ValueError('Missing executable')

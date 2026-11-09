@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run one gas-phase GFN2-xTB calculation without changing source structures.
+"""Run one gas-phase g-xTB calculation without changing source structures.
 
 The public ``run_xtb`` accepts Cartesian coordinates in Angstrom and atom
 indices starting at zero. It uses xTB's exact $fix group, not a restraint.
@@ -32,7 +32,7 @@ from typing import Any, Iterable, Sequence
 import numpy as np
 
 
-DEFAULT_XTB_EXECUTABLE = shutil.which("xtb") or str(Path(sys.executable).with_name("xtb"))
+DEFAULT_XTB_EXECUTABLE = shutil.which("gxtb") or "gxtb"
 FROZEN_TOLERANCE_ANGSTROM = 1e-6
 LOG_LIMIT_BYTES = 64 * 1024
 # The array index is the atomic number. No topology, hydrogen, or atom-order
@@ -88,9 +88,29 @@ def _parse_logs(paths: Iterable[Path]) -> dict[str, Any]:
         "optimization_success_marker": False, "optimization_failure_detected": False,
         "xtb_version": None, "normal_termination": False, "solvation_detected": False,
     }
+    etol = dtol = None
+    last_scf = None
+    in_scf = False
     for path in paths:
         with path.open(encoding="utf-8", errors="replace") as handle:
             for line in handle:
+                if line.strip().startswith('energy convergence'):
+                    etol = float(line.split()[2])
+                if line.strip().startswith('density convergence'):
+                    dtol = float(line.split()[2])
+                if 'cycle' in line and 'energy error' in line and 'density error' in line:
+                    in_scf = True
+                    last_scf = None
+                if in_scf and re.match(r'^\s+\d+\s+[-+0-9.]', line):
+                    parts = line.split()
+                    if len(parts) == 4:
+                        last_scf = [float(v.replace('D','E')) for v in parts[1:]]
+                if in_scf and line.strip().startswith('electronic energy'):
+                    in_scf = False
+                    evidence['gxtb_scc_final_verified'] = bool(last_scf and etol and dtol and
+                        all(math.isfinite(v) for v in last_scf) and abs(last_scf[1]) <= etol and abs(last_scf[2]) <= dtol)
+                    if evidence['gxtb_scc_final_verified']:
+                        evidence['scc_success_markers'] += 1
                 energy = _ENERGY.search(line)
                 if energy:
                     value = float(energy.group(1).replace("D", "E").replace("d", "e"))
@@ -156,20 +176,20 @@ def run_xtb(
     timeout_s: float = 300,
     optimize: bool = True,
 ) -> dict[str, Any]:
-    """Return a JSON-safe result for GFN2-xTB with exact fixed atoms.
+    """Return a JSON-safe result for g-xTB with exact fixed atoms.
 
     ``ok`` requires exit code zero, explicit SCC convergence, a finite energy,
     and (for optimization) explicit geometry convergence and verified fixed
     positions in native atom order. Invalid inputs return ``invalid_input``
     without launching xTB. ``coordinates_angstrom`` is null unless a usable
     geometry is verified; an unconverged last geometry is only an artifact.
-    ``XTB_EXECUTABLE`` can override the installed executable. No solvent flags
+    ``GXTB_EXECUTABLE`` can override the installed executable. No solvent flags
     are supplied. Charge and multiplicity are never guessed or corrected.
     """
     started = time.monotonic()
     result: dict[str, Any] = {
         "ok": False, "status": "invalid_input", "error": None,
-        "method": "GFN2-xTB", "phase": "gas", "optimization_requested": bool(optimize),
+        "method": "g-xTB", "phase": "gas", "optimization_requested": bool(optimize),
         "optimizer_engine": None, "movable_atom_count": None,
         "charge": None, "multiplicity": None, "uhf": None, "electron_count": None,
         "symbols": None, "coordinates_angstrom": None, "energy_hartree": None,
@@ -219,7 +239,12 @@ def run_xtb(
         result.update(error=str(exc), elapsed_seconds=round(time.monotonic() - started, 6))
         return result
 
-    requested_binary = os.environ.get("XTB_EXECUTABLE", DEFAULT_XTB_EXECUTABLE)
+    if optimize and len(frozen) == len(elements):
+        result.update(status="no_free_atoms", error="Fully fixed geometry is not an optimized minimum",
+                      elapsed_seconds=round(time.monotonic() - started, 6))
+        return result
+
+    requested_binary = os.environ.get("GXTB_EXECUTABLE", DEFAULT_XTB_EXECUTABLE)
     executable = shutil.which(requested_binary)
     if executable is None:
         result.update(status="missing_executable", error=f"xTB executable not found: {requested_binary}",
@@ -233,7 +258,7 @@ def run_xtb(
         result["run_directory"] = str(run_directory)
         input_xyz = run_directory / "input.xyz"
         input_xyz.write_text(
-            f"{len(elements)}\nGFN2 gas phase; q={q}; M={m}; native atom order\n" +
+            f"{len(elements)}\ng-xTB gas phase; q={q}; M={m}; native atom order\n" +
             "".join(f"{symbol:2s} {row[0]:.16f} {row[1]:.16f} {row[2]:.16f}\n"
                     for symbol, row in zip(elements, xyz)), encoding="utf-8"
         )
@@ -242,21 +267,18 @@ def run_xtb(
         if frozen:
             control_text += "$fix\n  atoms: " + ",".join(str(index + 1) for index in frozen) + "\n$end\n"
         if optimize:
-            # Both rf/ANC and L-ANC/L-BFGS can leak displacement into frozen
-            # atoms through their normal-coordinate transforms (L-ANC uses
-            # a single-precision Hessian). Unpreconditioned Cartesian FIRE
-            # propagates zero-force frozen atoms without this transform.
-            # All-fixed spaces use rf, which must pass the same verification.
-            # Coordinates are never repaired after the calculation.
-            engine = ("rf" if len(frozen) == len(elements) else
-                      "inertial" if frozen else "lbfgs")
+            # g-xTB ANC optimizer; independently verify every fixed position.
+            engine = "rf"
             control_text += f"$opt\n  engine={engine}\n$end\n"
             result["optimizer_engine"] = engine
         control.write_text(control_text or "$end\n", encoding="utf-8")
-        command = [str(Path(executable).resolve()), "input.xyz", "--gfn", "2", "--chrg", str(q),
-                   "--uhf", str(uhf), "--norestart", "--input", "xcontrol.inp", "--parallel", str(nthreads)]
+        command = [str(Path(executable).resolve()), "input.xyz", "--chrg", str(q),
+                   "--norestart", "--input", "xcontrol.inp", "--parallel", str(nthreads)]
+        if uhf:
+            command.extend(["--uhf", str(uhf)])
+        command.append("--gxtb")
         if optimize:
-            command.extend(["--opt", "normal"])
+            command.extend(["--opt", "tight"])
             if engine == "inertial":
                 command.extend(["--cycles", "1000"])
         result["command"] = command
@@ -285,7 +307,7 @@ def run_xtb(
         result.update(xtb_version=evidence["xtb_version"],
                       scc_success_markers=evidence["scc_success_markers"],
                       scc_failure_detected=evidence["scc_failure_detected"])
-        result["scc_converged"] = bool(evidence["scc_success_markers"] and not evidence["scc_failure_detected"])
+        result["scc_converged"] = bool(evidence.get("gxtb_scc_final_verified") and not evidence["scc_failure_detected"])
         result["optimization_converged"] = bool(
             evidence["optimization_success_marker"] and not evidence["optimization_failure_detected"]
             and not (run_directory / "NOT_CONVERGED").exists()
@@ -324,6 +346,8 @@ def run_xtb(
             result.update(status="timeout", error=f"xTB exceeded {deadline:g} seconds")
         elif process.returncode != 0:
             result.update(status="execution_failed", error=f"xTB exited with code {process.returncode}")
+        elif not evidence["normal_termination"]:
+            result.update(status="abnormal_termination", error="normal termination not verified")
         elif evidence["solvation_detected"]:
             result.update(status="unexpected_solvation", error="xTB reported implicit solvation in a gas-phase run")
         elif not result["scc_converged"]:

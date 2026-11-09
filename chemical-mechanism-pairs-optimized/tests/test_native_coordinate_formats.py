@@ -11,6 +11,25 @@ def parse(text,name):
 
 
 class NativeFormatTests(unittest.TestCase):
+    def test_pdb_chain_boundary_preserves_whole_model(self):
+        text = ('ATOM      1  N   ALA A   1       0.000   0.000   0.000  1.00  0.00           N\n'
+                'TER\nHETATM    2 FE   HEM B   2       3.000   0.000   0.000  1.00  0.00          FE\nEND\n')
+        rows = parse(text, 'complex.pdb')['structures']
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]['symbols'], ['N', 'Fe'])
+        self.assertEqual(rows[0]['raw_coordinates'], [[0., 0., 0.], [3., 0., 0.]])
+
+    def test_pdb_distinct_models_remain_distinct(self):
+        atom = 'ATOM      1  N   ALA A   1       0.000   0.000   0.000  1.00  0.00           N\nTER\n'
+        rows = parse('MODEL        1\n' + atom + 'ENDMDL\nMODEL        2\n' + atom + 'ENDMDL\nEND\n', 'ensemble.pdb')['structures']
+        self.assertEqual(len(rows), 2)
+
+    def test_pdb_explicit_uppercase_elements(self):
+        text = ('HETATM    1 FE   HEM A   1       0.000   0.000   0.000  1.00  0.00          FE\n'
+                'HETATM    2 NA    NA A   2       4.000   0.000   0.000  1.00  0.00          NA\n'
+                'HETATM    3 CL    CL A   3       8.000   0.000   0.000  1.00  0.00          CL\nEND\n')
+        self.assertEqual(parse(text, 'ions.pdb')['structures'][0]['symbols'], ['Fe', 'Na', 'Cl'])
+
     def test_identical_xyz_frames_are_separate_source_occurrences(self):
         frame='2\nH2\nH 0 0 0\nH 0 0 .74\n'
         result=parse(frame+frame,'trajectory.xyz')

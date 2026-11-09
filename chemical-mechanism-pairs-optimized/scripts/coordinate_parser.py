@@ -12,7 +12,7 @@ import math
 import re
 from collections import defaultdict
 
-PARSER_VERSION = "1.5.9"
+PARSER_VERSION = "1.5.9+local-decimal-pdbv2"
 BOHR_TO_ANGSTROM = 0.529177210544
 BOHR_REFERENCE = "https://physics.nist.gov/cgi-bin/cuu/Value?bohrrada0%7Csearch_for=bohr+radius"
 UNIT_FACTORS = {"angstrom":1.,"bohr":BOHR_TO_ANGSTROM,"nanometer":10.,"picometer":.01,
@@ -151,7 +151,7 @@ def _rows_impl(line, numeric_context=False, mol=False, pdb=False):
     line = line.translate(NORMALIZATION).replace(",", " ")
     if pdb and line.startswith(("ATOM  ", "HETATM")):
         try:
-            label = line[76:78].strip() or re.sub(r"[^A-Za-z]", "", line[12:16]).capitalize()
+            label = line[76:78].strip().capitalize() or re.sub(r"[^A-Za-z]", "", line[12:16]).capitalize()
             if label in ATOMIC_NUMBERS:
                 return [{"symbol": label, "xyz": [_number(line[a:b]) for a, b in ((30,38),(38,46),(46,54))],
                          "start": 0, "end": len(line), "atom_label": raw[12:16].strip(), "format": "pdb"}]
@@ -1332,6 +1332,13 @@ def parse_chunks(chunks, *, source_name="", default_charge=0, default_multiplici
                 finish(); pending=[]; announced=None; latest_mol=None; mol_charge=None; compact_state=None; mol_label=""; mol_header=[]; continue
             if text.startswith("MODEL") and pdb:
                 finish(); pending=[record]; continue
+            if pdb:
+                pdb_record = raw[:6].strip()
+                if pdb_record == "END":
+                    finish("native_pdb_end"); pending=[]; continue
+                # TER terminates a chain, not the full coordinate MODEL.
+                if pdb_record in {"TER", "ANISOU", "SIGATM", "SIGUIJ", "CONECT", "MASTER"}:
+                    continue
             if re.search(r"\bV3000\b", text) and mol:
                 issues.append({"code":"unsupported_mol_v3000","locator":record["locator"],"message":"V3000 requires a dedicated chemistry reader; not interpreted as V2000."}); continue
             if mol and "V2000" in text:
@@ -1351,7 +1358,7 @@ def parse_chunks(chunks, *, source_name="", default_charge=0, default_multiplici
                 if not mol_label: mol_label=text
                 mol_header.append(text)
             # Declared XYZ N/comment, identified by a coordinate-bearing lookahead.
-            if text.isdigit() and 0 < int(text) <= 200000:
+            if text.isdecimal() and 0 < int(text) <= 200000:
                 nextlines = records[ri+1:ri+4]
                 looks_xyz = len(nextlines) >= 2 and bool(_rows(nextlines[1]["text"])) and not _rows(nextlines[0]["text"])
                 comment = nextlines[0]["text"].strip() if nextlines else ""

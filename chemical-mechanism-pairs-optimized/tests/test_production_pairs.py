@@ -119,7 +119,7 @@ class ProductionPairTests(unittest.TestCase):
         with self.assertRaisesRegex(pp.GateError, 'source_identity_evidence:sha256_mismatch'):
             pp.candidate_gate(self.c, self.entries, self.gates)
 
-    def test_source_BE_delta_and_metal_H_are_frozen_before_first_quantum(self):
+    def test_source_BE_delta_all_fixed_pool_rejected_before_quantum(self):
         self.enable_be_reviews()
         calls = []
         def quantum(symbols, xyz, q, m, frozen, workdir, **kwargs):
@@ -132,8 +132,9 @@ class ProductionPairTests(unittest.TestCase):
             plans = mp.load(self.out / 'planned_pairs.json')
             self.assertEqual(plans[0]['reaction_freeze_proofs'][0]['reaction_indices_0based'], [0, 1, 2])
             result = pp.run(self.out, str(self.xtb), 2, cleanup=False)
-        self.assertEqual(calls, [[0, 1, 2], [0, 1, 2]])
-        self.assertEqual(result['accepted_pairs'], 1)
+        self.assertEqual(calls, [])
+        self.assertEqual(result['accepted_pairs'], 0)
+        self.assertEqual(result['failed_planned_pairs'], 1)
         self.assertTrue(result['validation']['source_gates_and_preoptimization_mapping_verified'])
 
     def test_source_proof_mutation_blocks_even_after_successful_stage(self):

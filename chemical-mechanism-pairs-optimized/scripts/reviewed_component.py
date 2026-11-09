@@ -29,7 +29,7 @@ def build_reviewed_component(e,xyz,workdir,engine,timeout,phase='source'):
  if model:
   if model['geometry_sha256']!=e['source']['geometry_sha256']:raise ValueError('Original reviewed model binding changed')
   if phase=='optimized':
-   model['derived_from_native_geometry_sha256']=model['geometry_sha256'];model['geometry_sha256']=geom(e['symbols'],xyz);model['geometry_origin']='pair_context_constrained_GFN2';model['not_published_coordinates']=True
+   model['derived_from_native_geometry_sha256']=model['geometry_sha256'];model['geometry_sha256']=geom(e['symbols'],xyz);model['geometry_origin']='pair_context_constrained_gxTB';model['not_published_coordinates']=True
  result=build_endpoint_be(e['symbols'],xyz,q,m,workdir,engine_path=engine,timeout_s=timeout,unpaired_electrons_by_atom=rad,fixed_metal_oxidation_states=ox,source_model=model,metal_adjacency_overrides=e.get('metal_adjacency_overrides'))
  if result['status']=='ok'and e.get('source_identity_SMILES'):
   try:
