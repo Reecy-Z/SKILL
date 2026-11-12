@@ -1,50 +1,71 @@
 ---
 name: complex-3d-viewer
-description: Create interactive 3D views of molecules and transition-metal complexes from XYZ or explicit Lewis-viewer payloads, in chat or standalone HTML, including atom labels, bond orders, directed donation arrows, and structural comparisons. Use for inspecting GT/predicted or pre/post-optimization complexes, or embedding their viewer in HTML or Streamlit.
+description: Solve XYZ structures with bundled TMC-LewisGen and display interactive 3D bond orders and directed coordination arrows; also render explicit Lewis payloads and structural comparisons.
 ---
 
 # Complex 3D Viewer
 
-Use the bundled Plotly renderer adapted from the user's TMC-Lewis-Structure application. It is independent of that repository and does not run Lewis-ILP or quantum calculations. Keep coordinates in Angstrom and preserve input atom order and explicit H. Default to a white background. The inherited renderer recenters coordinates for display using its internal mass table (unknown elements use its fallback); this changes only the displayed origin, not the input files. Do not use display coordinates for quantitative comparisons.
+XYZ input runs the bundled TMC-LewisGen ILP/CBC solver by default, then renders
+its covalent bond orders and directed donations. Use the workspace chemistry
+Python runtime when configured. Install dependencies from `requirements.txt`.
+The skill is self-contained; it needs no Streamlit app or external engine checkout.
+All interface text and documentation are in English.
 
-Default rendering style is **Ball & Stick (Dark/Print)** (`ball_stick_dark`) in both inline and standalone views.
+## Input and chemistry
 
-## Generate a view
+- `--xyz`: exactly one XYZ frame per file, in Angstrom, preserving explicit H,
+  coordinates and atom order. Repeat for independent comparison panels.
+- `--charge`: total integer charge for all XYZ inputs in that invocation. Omitted
+  charge means **0**, visibly marked as a default. Specify the actual charge for
+  ions; an XYZ comment or filename is not a standardized charge declaration.
+  For comparisons with different charges, solve each separately and pass payloads.
+- `--payload`: render supplied bonds/arrows without solving or reassigning them.
+- `--coordinates-only`: explicitly skip solving XYZ and show atoms without bonds.
+- `--solver-timeout`: maximum seconds per structure, default 60. Failure is an
+  error, never a silent switch to guessed contacts or an atoms-only result.
 
-The renderer uses Python's standard library. Run the examples from this installed skill directory, or use the renderer's actual installed path. For a chat request, use the compact inline mode:
+The default engine performs formal Lewis/CBC assignment for supported elements
+with at most one transition metal. It does not optimize coordinates, calculate
+spin states, certify a literature mechanism, or prove a transition state.
+Keep computed assignments distinct from reviewed source interpretations. Preserve
+input files and inspect any chemically uncertain assignment before downstream use.
+The original browser-side Python bridge stays disabled: solving happens in a
+local Python child process before HTML is generated.
+
+## Render
+
+Run from this installed skill directory, or use the actual installed script path:
 
 ```bash
-python scripts/render_complex.py \
-  --xyz /absolute/path/complex.xyz --inline --title "Structure 1" \
-  --output /absolute/task-owned/visualizations/structure-one.html
+python scripts/render_complex.py --xyz /absolute/path/complex.xyz   --output /absolute/path/complex.html
+
+python scripts/render_complex.py --xyz /absolute/path/cation.xyz --charge 1   --save-payload /absolute/path/cation.json --output /absolute/path/cation.html
+
+python scripts/render_complex.py --payload /absolute/path/reviewed.json   --inline --title "Reviewed structure" --output /absolute/path/inline.html
 ```
 
-When the conversation supports inline visualizations, follow the available `visualize` skill's output contract and emit the generated fragment reference in the final response. A file link or a separate app panel does not satisfy a request to see the molecule inside the chat. Keep the fragment in the thread's durable visualization directory when provided. If inline display is unavailable, provide the HTML link and say so plainly.
+Use `--compact` for a standalone compact view or `--inline` for a compact chat
+fragment. Default to Ball & Stick (Dark/Print), a white background, visible explicit
+H and hidden atom labels. Heavy-atom numbering is optional; hover retains original
+one-based atom numbering. Comparison panels rotate independently and do not align
+structures or synchronize cameras. Display recentering changes the displayed origin
+only; do not use displayed coordinates for quantitative comparisons.
 
-Inline mode retains the original Plotly molecular renderer with a full-width canvas, wrapping controls, default-hidden atom labels, smaller atom markers, no floating legend or side panel, and automatic frame height. All explicit H remain in the payload and visible initially; hiding H is only a display operation. Hover identifies atoms in the original numbering. The numbering toggle labels heavy atoms while H numbering remains available on hover.
+For a chat request, follow the available inline visualization output contract and
+return the fragment reference. A file link is appropriate for a standalone file;
+it is not an inline display. If inline display is unavailable, explain that plainly.
+Keep fragments in the thread's durable visualization directory when supplied.
 
-Use `--note "..."` for a necessary source/model limitation: it appears in a collapsed disclosure **below** the plot. Do not append fixed/sticky warnings, legends, notes or controls over the molecular canvas. Keep long scientific explanations in the chat. Do not manually wrap the full desktop sidebar in a fixed-height chat iframe or turn on every atom label by default.
-
-For a standalone document, the full controls remain available:
-
-```bash
-python scripts/render_complex.py \
-  --xyz /absolute/path/complex.xyz --output /absolute/path/complex.html
-```
-
-Repeat `--xyz` or `--payload` for a comparison gallery. Each card has independent rotation, zoom and styling. There is no automatic alignment or synchronized camera; perform any requested chemically valid alignment separately, retaining the source files and documenting transformations. Similar-looking views do not establish chemical equivalence or an RMSD.
-
-Add `--compact` for a standalone document with the same compact presentation; `--inline` writes a fragment instead of a full document. In inline comparisons, panels stack without reintroducing desktop sidebars. UI layout and camera changes never alter source coordinates, atom inventory, connectivity or donation semantics.
-
-XYZ input must contain exactly one frame, with atom count and comment line. XYZ alone supplies no bonds: display atoms and clearly label coordinates-only mode. For chemically meaningful bonds/arrows, supply a verified payload, preferably from the Lewis application's `build_viewer_payload`. Do not invent bonds from proximity or silently run/reassign chemistry. Requested distance-based contact displays must be explicitly marked as connectivity/contact inference, distinct from Lewis bond assignments.
+Use `--note` for a necessary source/model limitation in a collapsed disclosure below
+the plot. Keep explanations and expanded controls in document flow, never over the
+molecular canvas. Check normal and narrow widths, visibility toggles, resizing and
+browser errors when changing the layout.
 
 ## Explicit payload
 
-`--payload /absolute/path/view.json` accepts:
-
 ```json
 {
-  "title": "Example: donor to metal",
+  "title": "Donor to metal",
   "atoms": ["N", "Pt", "H"],
   "coords": [[0, 0, 0], [2.1, 0, 0], [-0.8, 0.6, 0]],
   "bonds": [{"i": 0, "j": 2, "order": 1}],
@@ -52,20 +73,30 @@ XYZ input must contain exactly one frame, with atom count and comment line. XYZ 
 }
 ```
 
-All payload indices are **zero-based**. Viewer atom labels are **one-based**. Covalent bond orders are 1/2/3. L donation points ligand→metal; Z donation points metal→ligand. Multi-atom donors use `donor_atoms`; `pi_bond_pair` optionally identifies two donor atoms joined by a π bond. Do not reinterpret a non-symmetric TMC-BE as an ordinary bond-order matrix: covalent bonds and directed donations require their original masks/semantics. A raw TMC-BE adapter is intentionally not guessed here. Optional `formal_charges` has one entry per atom but is not a charge-assignment engine or a guaranteed charge-label display.
+Payload indices are zero-based; displayed labels are one-based. Covalent orders
+are 1/2/3. L donations point ligand to metal; Z donations point metal to ligand.
+`donor_atoms` supports multi-atom donors, and `pi_bond_pair` identifies a two-atom
+pi donor bond. Do not reinterpret asymmetric TMC-BE as an ordinary bond matrix;
+use its counting masks and original donation semantics when making a payload.
+Optional `formal_charges` is not a promise of visible charge labels.
 
-For an explicitly source-supported σ-bond donation, use `donation_type: "sigma"`, list both ends of the existing single bond in `donor_atoms`, and omit `pi_bond_pair`. The arrow starts at the bond midpoint and is labeled σ rather than lone-pair donation. `weak: true` draws its shaft dotted; this is a display annotation, not a fractional bond order. Keep the donor bond intact. Use `view_mode: "source_interpretation"` and retain source evidence when visualizing an author's coordination description separately from a computed ILP model; such a picture does not approve or modify the production matrix.
+For explicit sigma-bond donation use `donation_type: "sigma"`, both ends of the
+existing single bond in `donor_atoms`, and no `pi_bond_pair`. `weak: true` draws a
+dotted shaft; it is a display annotation, not a fractional bond order. Keep the
+donor bond intact. Use `view_mode: "source_interpretation"` with source evidence
+for an author's schematic coordination model. Such a view does not approve or
+change a computed matrix. Explicit payloads preserve these choices as supplied.
 
-## Deliver or embed
+## Offline output and embedding
 
-- For chat display, return the compact inline visualization reference when supported. For an explicitly requested standalone file, return a clickable absolute HTML link. Do not claim a link or separate panel is an inline display.
-- If a browser preview is available, open the generated page and verify atoms and controls. For remote servers, browser localhost and server localhost differ: use an existing forwarded port or explicitly describe the required forwarding. Do not assume an arbitrary localhost URL is reachable.
-- For Streamlit, use `viewer_html(payload, compact=True)` for a contained view; choose the component height for its content. `viewer_html(payload)` retains the full standalone controls.
-- For an existing review HTML, embed the generated document in an iframe or `srcdoc`. Escape serialized data; the supplied helpers already escape HTML/JSON payloads.
-- Compact controls provide H visibility, heavy-atom numbering, donation arrows, camera reset and static image export; rendering style and sizes are folded below the canvas. Full standalone controls additionally expose bond styling and advanced options. This skill does not implement GIF or trajectory playback; do not promise those exports.
+Default HTML uses Plotly 2.27.0 and optional fonts from CDNs. Molecular data are
+embedded locally; no upload service is used. For offline standalone output pass
+`--plotly-js /absolute/path/plotly.min.js`; this embeds that trusted local bundle
+and removes remote fonts. A full Plotly bundle usually exceeds the 1 MB chat
+fragment limit, so use standalone HTML for that case. Do not start a service or
+download dependencies merely to display a static file.
 
-When changing the embedded layout, check a normal chat width and a narrow mobile width, ensure notes/settings expand in document flow without covering atoms, and exercise the visibility controls. Keep observer callbacks free of layout writes: schedule Plotly/frame resizing in an animation frame, skip unchanged dimensions, and keep a single owner for each resize path. Browser checks should capture window errors while repeatedly resizing and expanding details; do not suppress ResizeObserver loop errors. If a runnable browser is available, inspect the result rather than only checking that an HTML file was written.
-
-Default HTML loads Plotly 2.27.0 and optional fonts from external CDNs; molecular payloads are embedded locally with no upload endpoint. A network connection is needed for those assets. For an offline standalone document, pass `--plotly-js /absolute/path/plotly.min.js` to inline a trusted local bundle and omit remote fonts. A full Plotly bundle usually exceeds the chat fragment's 1 MB limit; keep it in a standalone document rather than embedding it in `--inline` output. Do not silently download dependencies or start a persistent service when a static file suffices.
-
-The bundled `assets/XYZ_Viewer.html` is copied from the original TMC-Lewis-Structure application's `XYZ_Viewer.html`. The wrapper disables its Python/Pyodide bridge and hidden upload UI, uses precomputed payloads, and retains its actual rendering and controls. Updating the original application does not automatically update this snapshot.
+`viewer_html(payload, compact=True)` remains available for Streamlit/HTML
+embedding. The renderer can also be imported by its file path. The browser needs
+no Python solver: saved HTML reuses the embedded result. GIF and trajectory
+playback are not implemented.

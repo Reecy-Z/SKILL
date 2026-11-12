@@ -39,37 +39,37 @@ function setupCompactViewer(payload, title, note) {
   heading.id='compact-heading';
   const name=document.createElement('h2');name.textContent=title;
   const count=document.createElement('span');count.id='compact-count';
-  const kind=payload.view_mode==='coordinates'?'仅坐标 · 未提供键':payload.view_mode==='connectivity'?'提供的连接关系':payload.view_mode==='source_interpretation'?'原文配位示意':'Lewis 表示';
-  count.textContent=payload.atoms.length+' 原子 · '+payload.atoms.filter(a=>a==='H').length+' H · '+kind;
+  const kind=payload.view_mode==='lewis_generated'?'TMC-LewisGen · charge '+payload.solver.total_charge+(payload.solver.charge_defaulted?' (default)':''):payload.view_mode==='coordinates'?'Coordinates only · no bonds':payload.view_mode==='connectivity'?'Supplied connectivity':payload.view_mode==='source_interpretation'?'Source-described coordination':'Lewis representation';
+  count.textContent=payload.atoms.length+' atoms · '+payload.atoms.filter(a=>a==='H').length+' H · '+kind;
   heading.append(name,count);
   const tools=document.createElement('div');tools.id='compact-tools';
-  tools.setAttribute('role','group');tools.setAttribute('aria-label','三维显示');
+  tools.setAttribute('role','group');tools.setAttribute('aria-label','3D display controls');
   function toggle(id,label,checked,onchange) {
     const wrap=document.createElement('label');
     const input=document.createElement('input');input.type='checkbox';input.id=id;input.checked=checked;
     input.addEventListener('change',()=>onchange(input.checked));
     wrap.append(input,document.createTextNode(label));tools.append(wrap);return input;
   }
-  toggle('compact-hydrogens','氢原子',true,visible=>{
+  toggle('compact-hydrogens','Hydrogens',true,visible=>{
     document.getElementById('hide-H').checked=!visible;
     document.getElementById('sym3d-show-H').checked=visible;applyHideH();
   });
-  toggle('compact-labels','原子编号',false,visible=>{
+  toggle('compact-labels','Atom numbers',false,visible=>{
     document.getElementById('show-labels').checked=visible;
     document.getElementById('show-numbers').checked=visible;
     // Labels on heavy atoms only; H numbering remains available on hover.
     document.getElementById('label-atoms').value=payload.atoms.map((s,i)=>s==='H'?null:i+1).filter(Boolean).join(',');
     visualize();
   });
-  const arrows=toggle('compact-arrows','配位箭头',true,visible=>{
+  const arrows=toggle('compact-arrows','Coordination arrows',true,visible=>{
     document.getElementById('show-dative').checked=visible;visualize();
   });
   if(!payload.dative_bonds.length)arrows.parentElement.hidden=true;
-  const reset=document.createElement('button');reset.type='button';reset.textContent='复位';reset.addEventListener('click',resetCamera);tools.append(reset);
-  const save=document.createElement('button');save.type='button';save.textContent='保存图片';save.addEventListener('click',()=>saveImage());tools.append(save);
+  const reset=document.createElement('button');reset.type='button';reset.textContent='Reset view';reset.addEventListener('click',resetCamera);tools.append(reset);
+  const save=document.createElement('button');save.type='button';save.textContent='Save image';save.addEventListener('click',()=>saveImage());tools.append(save);
   app.insertBefore(heading,viewer);app.insertBefore(tools,viewer);
   const settings=document.createElement('details');settings.className='compact-detail';settings.id='compact-settings';
-  const summary=document.createElement('summary');summary.textContent='显示设置';
+  const summary=document.createElement('summary');summary.textContent='Display settings';
   const settingsBody=document.createElement('div');settingsBody.id='compact-settings-body';
   settings.append(summary,settingsBody);
   for(const id of ['mol-style','atom-size','label-size','arrow-width']) {
@@ -78,7 +78,7 @@ function setupCompactViewer(payload, title, note) {
   app.append(settings);
   if(note) {
     const details=document.createElement('details');details.className='compact-detail';details.id='compact-source-note';
-    const summary=document.createElement('summary');summary.textContent='来源说明';
+    const summary=document.createElement('summary');summary.textContent='Source notes';
     const text=document.createElement('div');text.id='compact-note-text';text.textContent=note;
     details.append(summary,text);app.append(details);
   }

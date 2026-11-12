@@ -1,0 +1,11 @@
+{
+  "engine": "TMC-LewisGen",
+  "upstream": "https://github.com/Reecy-Z/TMC-Lewis-Structure",
+  "source": "Shared verified engine snapshot from chemical-mechanism-pairs-optimized; viewer uses the default ILP/CBC model only.",
+  "skill_collection_revision": "22f95b563e7ea4f174031e101ea868e1169eae8c",
+  "files_sha256": {
+    "Lewis-engine-ILP.py": "3546d4f7dbd71c36f381a7c7487f60a2531666d80e5166a941936fa50318beae",
+    "ccdc_covalent_radii.json": "b508e311d70c834be17e6cf1b5138f490ea23ffb717f6b3994d020392af2ad73",
+    "tm_nonmetal_bond_limits.json": "1f622ff5d7f9242b588a0549dc3ec1c218f3f5fe02ac92d1f41c9553aa6606f1"
+  }
+}

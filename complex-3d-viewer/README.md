@@ -1,60 +1,49 @@
 # Complex 3D Viewer
 
-技能入口：[SKILL.md](SKILL.md)。
+Interactive molecular and transition-metal-complex views with **automatic
+TMC-LewisGen solving for XYZ input**, covalent bond orders and directed
+coordination arrows. Documentation and controls are in English.
 
-使用已打包的 Plotly 分子渲染器，在浏览器中旋转、缩放和检查分子及过渡金属配合物；支持单结构、多个结构对比、紧凑视图、聊天内嵌 HTML 片段和独立 HTML 文件。
+## Install
 
-## 安装和依赖
-
-将完整 `complex-3d-viewer` 目录放入个人技能目录，例如 `~/.agents/skills/`。脚本按自身位置读取 `assets/`，不依赖原始 TMC-Lewis-Structure 项目。
-
-- 生成 HTML：仅需 Python 标准库，无需安装 Python Plotly、RDKit 或 Lewis 引擎。
-- 浏览器显示：默认加载 Plotly 2.27.0 CDN 和可选字体，需要网络。
-- 离线页面：通过 `--plotly-js` 指定可信的本地 Plotly JS，生成时嵌入 HTML；不自动下载该依赖。
-
-## XYZ 文件
-
-从已安装的技能目录运行：
+Copy this complete directory into your personal skill directory, then install its
+Python dependencies using the same interpreter that will run the renderer:
 
 ```bash
-python scripts/render_complex.py \
-  --xyz /path/to/complex.xyz \
-  --output /path/to/complex.html
+python -m pip install -r requirements.txt
 ```
 
-输入必须是单帧 XYZ，包含原子数、注释行和全部坐标行。保留显式 H 及原子顺序，坐标单位为 Å。XYZ 不含键信息，因此默认只显示原子，不根据距离猜测成键。
+The bundled engine and its reference data live in `scripts/lewis_engine/`.
+No separate TMC-Lewis-Structure checkout or Streamlit installation is required.
+The engine's MIT license and snapshot provenance are included there.
 
-## 显式键与配位箭头
-
-提供经过确认的 viewer JSON，通过 `--payload` 读取：
+## Quick start
 
 ```bash
-python scripts/render_complex.py \
-  --payload /path/to/view.json --compact \
-  --output /path/to/complex.html
+python scripts/render_complex.py --xyz /absolute/path/complex.xyz   --output /absolute/path/complex.html
 ```
 
-JSON 的 `atoms`、`coords`、`bonds` 和 `dative_bonds` 格式见 [SKILL.md](SKILL.md)。索引为零基，显示编号为一基。配位箭头保留给定的 donor→acceptor 方向；不把有向 TMC-BE 直接解释为普通键级矩阵，也不重新推断化学状态。
+XYZ is solved by default. The default total charge is 0 and is marked in the view;
+use `--charge 1` or the appropriate integer for an ion. The solver preserves the
+input coordinates and atom order. Use `--coordinates-only` to explicitly request
+an atoms-only view. Solver errors are reported instead of silently guessing bonds.
 
-## 对比、内嵌和离线
+Supply reviewed chemistry with `--payload /absolute/path/view.json`; it is displayed
+without another solve. Use `--save-payload` to save one generated payload for reuse.
+`--compact` makes a compact standalone view, and `--inline` writes a chat fragment.
+For offline standalone HTML, add `--plotly-js /absolute/path/plotly.min.js`.
 
-重复 `--xyz` 或 `--payload` 可生成对比页面，各面板独立旋转；不自动对齐或同步相机。
+See [SKILL.md](SKILL.md) for the input contract, charge handling, model limits,
+payload schema, comparison modes and embedding instructions. Run
+`python scripts/render_complex.py --help` for all command-line options.
+
+## Verify
+
+With dependencies installed, run the real solver and adapter tests:
 
 ```bash
-python scripts/render_complex.py \
-  --xyz /path/to/R.xyz --xyz /path/to/P.xyz \
-  --output /path/to/comparison.html
+python -m unittest discover -s tests -v
 ```
 
-`--inline` 输出紧凑聊天 HTML 片段，需由支持内嵌可视化的聊天环境展示。`--compact` 输出完整独立文档的紧凑布局。
-
-```bash
-python scripts/render_complex.py \
-  --payload /path/to/view.json \
-  --plotly-js /path/to/plotly.min.js \
-  --output /path/to/offline.html
-```
-
-离线 Plotly bundle 通常超过聊天片段的 1 MB 限制，应生成独立文档。此技能支持交互显示和静态图导出，不实现 GIF 或轨迹播放。
-
-打包时保留了原渲染脚本和三个 HTML 模板；仅将技能中的示例调用路径改为相对路径。
+The tests cover ordinary and pi bond orders, donation direction, explicit charge,
+coordinate preservation, explicit payloads, opt-out mode and solver failure.

@@ -7,7 +7,7 @@ A collection of reusable Codex skills. Each skill lives in its own directory wit
 | Skill | Features | Documentation |
 |---|---|---|
 | [chemical-mechanism-pairs-optimized](chemical-mechanism-pairs-optimized/SKILL.md) | Source review, complete pathway recovery, constrained g-xTB endpoint recovery, and LMDB releases; includes a bundled Lewis engine and reference data | [Workflow and rules](chemical-mechanism-pairs-optimized/SKILL.md) |
-| [complex-3d-viewer](complex-3d-viewer/SKILL.md) | Interactive 3D views of molecules and transition-metal complexes, with XYZ input, explicit covalent bonds and donation arrows, structural comparisons, and HTML output | [Usage and dependencies](complex-3d-viewer/README.md) |
+| [complex-3d-viewer](complex-3d-viewer/SKILL.md) | Interactive 3D views of molecules and transition-metal complexes, with automatic TMC-LewisGen solving from XYZ, covalent bond orders, directed donation arrows, structural comparisons, and HTML output | [Usage and dependencies](complex-3d-viewer/README.md) |
 
 ## Installation
 
@@ -69,6 +69,8 @@ SKILL/
 └── complex-3d-viewer/
     ├── SKILL.md
     ├── README.md
+    ├── requirements.txt
+    ├── tests/
     ├── agents/
     ├── assets/
     └── scripts/

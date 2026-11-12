@@ -1,4 +1,4 @@
 interface:
   display_name: "Complex 3D Viewer"
-  short_description: "Interactive molecular and metal-complex 3D inspection"
-  default_prompt: "Use $complex-3d-viewer to display these complexes in interactive 3D and compare their structures."
+  short_description: "Solve XYZ with TMC-LewisGen and inspect bonds in 3D"
+  default_prompt: "Use $complex-3d-viewer to solve these XYZ structures with TMC-LewisGen and display their bond orders and coordination arrows in interactive 3D."

@@ -776,7 +776,7 @@ function buildDativeTraces(ca, dativeBonds) {
   for (const d of dativeBonds) {
     const {donor_atoms, acceptor, pi_bond_pair} = d;
     const kind=d.donation_type||(pi_bond_pair?'pi':'lone_pair');
-    const annotation=kind==='sigma'
+    const annotation=d.cbc_type==='Z'?`Z-type donation (metal ${donor_atoms[0]+1} to atom ${acceptor+1})`:kind==='sigma'
       ? `σ-bond donation (atoms ${donor_atoms.map(x=>x+1).join('-')})`
       : (kind==='pi'?`π-dative (atoms ${donor_atoms.map(x=>x+1).join('-')})`:`LP-dative (atom ${donor_atoms[0]+1})`);
     const description=annotation+(d.weak?' · weak/source-described interaction':'');
@@ -830,7 +830,7 @@ function buildDativeTraces(ca, dativeBonds) {
       colorscale:[[0,color],[1,color]], showscale:false,
       hovertext:[description],
       hoverinfo:'text',
-      name: kind==='sigma'?'σ → M':(kind==='pi'?'π → M':'LP → M'),
+      name: d.cbc_type==='Z'?'M → Z':(kind==='sigma'?'σ → M':(kind==='pi'?'π → M':'LP → M')),
       showlegend:false,
       anchor:'tip',
     });

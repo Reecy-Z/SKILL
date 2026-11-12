@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
-"""Render validated molecular payloads with the bundled Lewis viewer (stdlib only)."""
+"""Solve XYZ with TMC-LewisGen and render bond orders and directed donations."""
 import argparse
 import html
 import json
 import math
 from pathlib import Path
 import re
+# Resolve the sibling helper by file path, including import-by-path embedding.
+import importlib.util
+_solver_spec = importlib.util.spec_from_file_location('_complex_viewer_lewis_solver', Path(__file__).with_name('lewis_solver.py'))
+_solver_module = importlib.util.module_from_spec(_solver_spec)
+_solver_spec.loader.exec_module(_solver_module)
+LewisSolveError, solve_payload = _solver_module.LewisSolveError, _solver_module.solve_payload
 
 ASSET = Path(__file__).resolve().parents[1] / 'assets' / 'XYZ_Viewer.html'
 COMPACT_ASSET = ASSET.with_name('compact_viewer.html')
@@ -13,7 +19,7 @@ INLINE_ASSET = ASSET.with_name('inline_fragment.html')
 
 
 def read_xyz(path):
-    lines = Path(path).read_text().splitlines()
+    lines = Path(path).read_text(encoding='utf-8').splitlines()
     if not lines:
         raise ValueError('Empty XYZ')
     n = int(lines[0].strip())
@@ -82,11 +88,12 @@ def validate_payload(data):
 
 def viewer_html(payload, *, title=None, plotly_js=None, compact=False, note=None):
     payload = validate_payload(payload)
-    template = ASSET.read_text()
+    template = ASSET.read_text(encoding='utf-8')
     # The original browser-side ILP bridge is not needed for precomputed payloads.
     template = template.replace('  initPyodide();', '  // Precomputed payload: no Pyodide initialization.')
+    template = re.sub(r'<script[^>]+src=["\'][^"\']*pyodide[^"\']*["\'][^>]*></script>', '', template, flags=re.I)
     if plotly_js:
-        bundle = Path(plotly_js).read_text()
+        bundle = Path(plotly_js).read_text(encoding='utf-8')
         template = template.replace('<script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.27.0/plotly.min.js"></script>',
                                     '<script>' + bundle.replace('</script', '<\\/script') + '</script>')
         template = re.sub(r'<link href="https://fonts.googleapis.com/[^>]+>', '', template)
@@ -118,9 +125,10 @@ document.addEventListener('DOMContentLoaded',()=>{
  });
  updateBgActiveSwatch('#ffffff');applyViewerBg('#ffffff');
  document.getElementById('viewer-placeholder').style.display='none';
- const notice=p.view_mode==='coordinates'?'Coordinates only — bonds not supplied':
+ const notice=p.view_mode==='lewis_generated'?'TMC-LewisGen ILP/CBC · charge '+p.solver.total_charge+(p.solver.charge_defaulted?' (default)':''):
+   (p.view_mode==='coordinates'?'Coordinates only — bonds not supplied':
    (p.view_mode==='connectivity'?'Supplied connectivity — not a Lewis assignment':
-    (p.view_mode==='source_interpretation'?'Source-described coordination schematic — not an ILP result':'Supplied Lewis bonds and directed donations'));
+    (p.view_mode==='source_interpretation'?'Source-described coordination schematic — not an ILP result':'Supplied Lewis bonds and directed donations')));
  document.getElementById('vis-info').textContent=notice+' · '+p.atoms.length+' atoms';
  updateDativeInfo();
  COMPACT_SETUP
@@ -131,7 +139,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 });
 </script>'''.replace('PAYLOAD', serialized).replace('COMPACT_SETUP', compact_setup)
     template = re.sub(r'<title>.*?</title>', lambda _: '<title>' + html.escape(label) + '</title>', template)
-    compact_assets = COMPACT_ASSET.read_text() if compact else ''
+    compact_assets = COMPACT_ASSET.read_text(encoding='utf-8') if compact else ''
     return template.replace('</body>', compact_assets + inject + '\n</body>')
 
 
@@ -143,7 +151,7 @@ def inline_fragment(entries, *, plotly_js=None, note=None):
         document = viewer_html(payload, title=name, plotly_js=plotly_js, compact=True, note=note)
         cards.append('<iframe title="' + html.escape(name, quote=True) + '" srcdoc="' + html.escape(document, quote=True) + '"></iframe>')
     uid = 'complex-' + hashlib.sha256(''.join(cards).encode()).hexdigest()[:12]
-    fragment = INLINE_ASSET.read_text().replace('__ROOT_ID__', uid).replace('__VIEWERS__', '\n'.join(cards))
+    fragment = INLINE_ASSET.read_text(encoding='utf-8').replace('__ROOT_ID__', uid).replace('__VIEWERS__', '\n'.join(cards))
     if len(fragment.encode('utf-8')) >= 1_000_000:
         raise ValueError('Inline view exceeds 1 MB; use fewer panels or a standalone offline document')
     return fragment
@@ -166,7 +174,7 @@ h2{margin:0;padding:10px 14px;font-size:15px}iframe{display:block;width:100%;hei
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--xyz', action='append', default=[], help='Single-frame XYZ; may repeat; no bonds inferred')
+    parser.add_argument('--xyz', action='append', default=[], help='Single-frame XYZ; solved by TMC-LewisGen by default; may repeat')
     parser.add_argument('--payload', action='append', default=[], help='Viewer JSON; may repeat')
     parser.add_argument('--output', required=True)
     parser.add_argument('--title', help='Title for a single view')
@@ -174,12 +182,32 @@ def main():
     parser.add_argument('--compact', action='store_true', help='Full-width plot, compact controls, no sidebar or floating legend')
     parser.add_argument('--inline', action='store_true', help='Write a compact HTML fragment for the chat visualization surface')
     parser.add_argument('--note', help='Optional source caveat, collapsed below the plot; never overlays atoms')
+    parser.add_argument('--charge', type=int, help='Total charge for XYZ inputs; default 0, explicitly marked in the result')
+    parser.add_argument('--solver-timeout', type=float, default=60.0, help='Maximum seconds per XYZ solve (default: 60)')
+    parser.add_argument('--coordinates-only', action='store_true', help='Explicitly skip the XYZ solver and display atoms only')
+    parser.add_argument('--save-payload', help='Save the resulting single-structure payload JSON')
     args = parser.parse_args()
-    entries = [(Path(p).stem, read_xyz(p)) for p in args.xyz]
-    entries += [(Path(p).stem, validate_payload(json.loads(Path(p).read_text()))) for p in args.payload]
+    entries = []
+    try:
+        for path in args.xyz:
+            payload = read_xyz(path)
+            if not args.coordinates_only:
+                payload = validate_payload(solve_payload(payload, charge=args.charge, timeout=args.solver_timeout))
+            entries.append((Path(path).stem, payload))
+    except (LewisSolveError, ValueError, OSError) as error:
+        parser.error(str(error))
+    entries += [(Path(p).stem, validate_payload(json.loads(Path(p).read_text(encoding='utf-8')))) for p in args.payload]
     if not entries:
         parser.error('Provide --xyz or --payload')
+    if args.save_payload and len(entries) != 1:
+        parser.error('--save-payload requires exactly one structure')
+    if args.charge is not None and not args.xyz:
+        parser.error('--charge applies to XYZ input, not to a supplied payload')
     output = Path(args.output).resolve()
+    inputs = {Path(p).resolve() for p in args.xyz + args.payload}
+    saved = Path(args.save_payload).resolve() if args.save_payload else None
+    if output in inputs or (saved is not None and (saved in inputs or saved == output)):
+        parser.error('Output HTML and saved payload must be separate from each other and from the input files')
     output.parent.mkdir(parents=True, exist_ok=True)
     labeled = [(args.title if args.title and len(entries) == 1 else p.get('title', name), p) for name, p in entries]
     if args.inline:
@@ -188,7 +216,10 @@ def main():
         rendered = [(name, viewer_html(p, title=name, plotly_js=args.plotly_js,
                                       compact=args.compact, note=args.note)) for name, p in labeled]
         content = rendered[0][1] if len(rendered) == 1 else gallery_html(rendered)
-    output.write_text(content)
+    output.write_text(content, encoding='utf-8')
+    if args.save_payload:
+        saved.parent.mkdir(parents=True, exist_ok=True)
+        saved.write_text(json.dumps(entries[0][1], indent=2, allow_nan=False) + '\n', encoding='utf-8')
     print(output)
 
 

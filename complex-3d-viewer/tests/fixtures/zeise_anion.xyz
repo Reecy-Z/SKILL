@@ -1,0 +1,12 @@
+10
+Synthetic Zeise-type pi-coordination test geometry; charge -1
+Pt 0 0 0
+Cl 2.30 0 0
+Cl -2.30 0 0
+Cl 0 -2.30 0
+C -0.67 2.10 0
+C 0.67 2.10 0
+H -1.22 2.10 0.93
+H -1.22 2.10 -0.93
+H 1.22 2.10 0.93
+H 1.22 2.10 -0.93
