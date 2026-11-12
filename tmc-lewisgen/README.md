@@ -1,4 +1,4 @@
-# Complex 3D Viewer
+# TMC-LewisGen
 
 Interactive molecular and transition-metal-complex views with **automatic
 TMC-LewisGen solving for XYZ input**, covalent bond orders and directed

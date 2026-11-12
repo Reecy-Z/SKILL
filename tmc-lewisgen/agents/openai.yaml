@@ -1,0 +1,4 @@
+interface:
+  display_name: "TMC-LewisGen"
+  short_description: "Solve XYZ with TMC-LewisGen and inspect bonds in 3D"
+  default_prompt: "Use $tmc-lewisgen to solve these XYZ structures with TMC-LewisGen and display their bond orders and coordination arrows in interactive 3D."

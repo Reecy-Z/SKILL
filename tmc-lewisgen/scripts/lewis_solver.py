@@ -110,7 +110,7 @@ def solve_payload(coordinates, *, charge=None, timeout=60.0):
     result = response['payload']
     if result['atoms'] != coordinates['atoms'] or result['coords'] != coordinates['coords']:
         raise LewisSolveError('TMC-LewisGen changed the input atom order or coordinates')
-    result['title'] = coordinates.get('title', 'Complex 3D Viewer')
+    result['title'] = coordinates.get('title', 'TMC-LewisGen')
     return result
 
 

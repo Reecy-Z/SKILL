@@ -97,7 +97,7 @@ def viewer_html(payload, *, title=None, plotly_js=None, compact=False, note=None
         template = template.replace('<script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.27.0/plotly.min.js"></script>',
                                     '<script>' + bundle.replace('</script', '<\\/script') + '</script>')
         template = re.sub(r'<link href="https://fonts.googleapis.com/[^>]+>', '', template)
-    label = title or payload.get('title', 'Complex 3D Viewer')
+    label = title or payload.get('title', 'TMC-LewisGen')
     serialized = json.dumps(payload, ensure_ascii=True, allow_nan=False).replace('<', '\\u003c')
     compact_setup = ''
     if compact:
@@ -163,13 +163,13 @@ def gallery_html(entries):
         cards.append('<section><h2>'+html.escape(name)+'</h2><iframe title="'+html.escape(name, quote=True)+
                      '" srcdoc="'+html.escape(document, quote=True)+'"></iframe></section>')
     return '''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Complex 3D comparison</title><style>
+<title>TMC-LewisGen comparison</title><style>
 *{box-sizing:border-box}body{margin:0;background:#f4f6fa;color:#172033;font:14px system-ui}
 header{padding:14px 20px;background:white;border-bottom:1px solid #dce2ec}
 main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(680px,100%),1fr));gap:12px;padding:12px}
 section{background:white;border:1px solid #dce2ec;border-radius:9px;overflow:hidden}
 h2{margin:0;padding:10px 14px;font-size:15px}iframe{display:block;width:100%;height:720px;border:0}
-</style><header><b>Complex 3D comparison</b> · Independent views; original coordinates and atom order retained</header><main>'''+''.join(cards)+'</main></html>'
+</style><header><b>TMC-LewisGen comparison</b> · Independent views; original coordinates and atom order retained</header><main>'''+''.join(cards)+'</main></html>'
 
 
 def main():

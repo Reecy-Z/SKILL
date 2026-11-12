@@ -1,9 +1,9 @@
 ---
-name: complex-3d-viewer
+name: tmc-lewisgen
 description: Solve XYZ structures with bundled TMC-LewisGen and display interactive 3D bond orders and directed coordination arrows; also render explicit Lewis payloads and structural comparisons.
 ---
 
-# Complex 3D Viewer
+# TMC-LewisGen
 
 XYZ input runs the bundled TMC-LewisGen ILP/CBC solver by default, then renders
 its covalent bond orders and directed donations. Use the workspace chemistry
