@@ -4,7 +4,7 @@
 
 New endpoint geometry uses independent Grimme g-xTB via `GXTB_EXECUTABLE` or
 `production_pairs.py run --gxtb-executable`; no ordinary GFN1/GFN2 fallback or
-Gaussian–xTB optimization. `run_xtb` is a compatibility function name. Preserve
+Gaussian–xTB optimization. Use `gxtb_geometry.run_gxtb`. Preserve
 historical results with their actual methods, not as new g-xTB evidence. Supply q
 and working spin from [sources](sources.md). A closed-shell singlet omits `--uhf`;
 g-xTB interprets `--uhf 0` as unrestricted. Default execution is gas phase. A
@@ -76,10 +76,9 @@ energy and unchanged coordinates, and mark
 `geometry_optimization_applicability=single_atom`, optimization_converged null.
 Do not claim optimization convergence. This exception is wired through native,
 component-assembly and final-release checks; it never applies to fixed molecules.
-Valid historical atomic SCC single points retain their actual method. The
-release-only compatibility reader may accept a verified historical GFN2-xTB
-single atom with the same applicability/state/order/finite-energy conditions;
-it does not change the method or authorize new GFN2 work.
+Current single-point receipts use that same checker throughout the pipeline.
+Historical physical results remain source-bound provenance under
+[workflow](workflow.md#reuse-and-handoff).
 
 ## Reviewed normalization before adding more fixed atoms
 

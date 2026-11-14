@@ -42,48 +42,12 @@ the whole ligand/electronic model. Unsupported states need a validated extension
 not a different q/M. Rebuild the declared model after actual g-xTB; retain derived
 geometry origin. Source-model constraints must participate in cache identity.
 
-## No-TS and partial-TS interfaces
+Current paper-specific registrations are defined once in
+[source_registry.json](../scripts/structure_release/source_registry.json) and
+loaded by the current source guards. Their exact source scope and digests govern
+which reviewed extensions can execute.
 
-When no TS geometry is supplied, an explicit source single-event edge may use
-`transition_state_availability=not_reported` in the calculation compatibility
-schema, `source_step_class`, and pair gates `source_elementary_step_verified`,
-`ts_not_required_for_source_assignment`, matching class and `no_ts_edge_evidence`.
-Supported classes: conformational_interconversion, association, dissociation,
-proton_transfer, bond_reorganization and electron_transfer. For a reported barrier
-or image add reported-TS provenance and use the truthful final storage status.
-A supplied incomplete/conflicting TS cannot be hidden as unreported. No TS anchor
-or verified inventory/IRC is claimed. Electron transfer must retain donor and
-acceptor in the balanced pool, including separate component states.
+## Transition-state inventory
 
-The bundled partial-TS exemption is source-reviewed HAA with a zero-metal active
-TS plus one neutral mononuclear spectator that explicitly does not participate.
-Candidate: `source_step_class=hydrogen_atom_abstraction`,
-`reviewed_TS_spectator_exemption:true`, `spectator_endpoint_ids`.
-Pair gate `TS_spectator_exemption`: reviewed, TS_omission_is_source_reported,
-no_omitted_TS_participation all true; same IDs, spectator_geometry_sha256, evidence.
-The exact spectator occurrence is on both sides with identical correspondence and
-no reaction atoms; removing it leaves exactly the actual TS inventory. Unchanged
-endpoints alone do not prove inactivity. Keep the spectator in R/P, preserve the
-real partial TS and missing inventory, and never manufacture full TS coordinates.
-
-A separate, hash-registered paper-local atomic-counterion guard can cover the
-source-explicit omitted Cl− case. It requires the same independently qualified
-single-atom Cl− (q−1/M1) in complete R/P, explicit source nonparticipation, balanced
-active/pool charges, the exact unchanged native cation TS and honest partial
-full-pool storage/mapping. It does not reuse HAA flags or add TS coordinates.
-`pair.reviewed_atomic_counterion_spectator` binds policy, implementation, source
-review and receipt hashes. `structure_release/source_extension_guards.py` accepts
-only explicitly registered implementation digests and rechecks the actual pair/TS
-after collection namespacing. Unknown guards/counterions need a validated
-source-bound extension and registration; a boolean flag alone is insufficient.
-
-The separately registered Lin513 cationic HAA contract covers only its two
-source-defined TS4/TS4′ steps: a native 34-atom active TS omits an independently
-qualified, source-explicit unchanged 86-atom CuII spectator (q+1/M2). Complete
-120-atom R/P retain the spectator, with source-unknown aggregate spin still null
-and compatible working M1 bookkeeping explicit. Its distinct
-`reviewed_cationic_HAA_spectator` binding is checked against actual native rows,
-active/product extraction, component states, full-pool electron matrices,
-nonparticipation and partial TS mapping. It does not broaden the neutral HAA or
-atomic-counterion exemptions; other charged spectators require their own
-source-bound implementation, negative controls and trusted registration.
+No-TS edges and partial-TS spectator contracts are defined in
+[transition states](transition-states.md#source-defined-edges-and-omitted-spectators).

@@ -192,6 +192,10 @@ def checked_trace(optimization, source_be=None, initial=None, *, symbols=None,
         return checked_stereo(optimization,source_be,initial,symbols=symbols,
                               source_coordinates=source_coordinates,coordinates=coordinates)
     if optimization.get('adaptive_freeze_policy') != POLICY:
+        from registered_comparison_guards import checked_trace_if_registered
+        registered = checked_trace_if_registered(optimization, source_be, initial)
+        if registered is not None:
+            return registered
         from reviewed_eta6_resonance import applies as eta6_applies, checked_trace as checked_eta6
         if eta6_applies(optimization):
             return checked_eta6(optimization, source_be, initial)

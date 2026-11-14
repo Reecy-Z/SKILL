@@ -18,7 +18,7 @@ path, SHA256, locator and claim. `source_tmc_be_sha256` plus
 source_be_identity_evidence approves the whole model before production run.
 
 Candidates contain pair_id, paper_id, ordered reactant_ids/product_ids, actual
-transition_state when available, or explicit no-TS fields from models. Pair gates
+transition_state when available, or the explicit no-TS fields in [transition states](transition-states.md). Pair gates
 require source_link_verified and evidence. Gates also contain endpoints,
 transition_states keyed by pair ID, pairs and optional exact excluded occurrence,
 endpoint/pair IDs. An excluded occurrence propagates through every required role;
@@ -43,7 +43,7 @@ reactant/product and transition_state_storage; record_schema is
 `elementary_reaction_with_source_ts_v1`. R/P preserve full-precision current and
 source coordinates, symbols, q/M, source_tmc_be/tmc_be, explicit mapping and actual
 calculation/source provenance. Source geometry hashes use 8 decimals only as
-compatibility identifiers; they never replace full-array equality or cache keys.
+display identifiers; they never replace full-array equality or cache keys.
 
 Each candidate has candidate_id, paper_id, pair_id (same ID when accepted, null
 otherwise), disposition and specific reasons when not admitted. Retain all known
@@ -52,53 +52,12 @@ Labels cover the full census. Partial/unassociated TS use real census audit IDs,
 not invented accepted pairs. Extra source/pathway/construction provenance may be
 retained without changing physical structures.
 
-## Real TS storage: source_ts_v1
+## Transition-state interface
 
-Extraction and mandatory review semantics are in
-[transition states](transition-states.md). New exports declare
-`ts_mapping_review_policy=ts_mapping_review_v1`, store `mapping.review` per
-association, and publish `ts_mapping_coverage` in metadata. Scoped imports apply
-this requirement to `reviewed_ts_ids` and verify inherited record hashes.
-Legacy readback preserves the original validation contract.
-
-Store every actually extracted TS occurrence within scope, including candidate-only,
-partial and conflicting records. No generated/interpolated/completed/optimized TS;
-a sketch, energy or absent file is not Cartesian geometry. Keep original source
-order; only declared conversion to Å is allowed. Coordinate availability is not
-proof of a first-order saddle, complete mapping or verified IRC.
-
-MECP/spin-crossing points and constrained scan or barrier-estimate geometries
-remain separate source/pathway audit records; they are not real TS occurrences
-and must not be placed in the `transition_states` table.
-
-Each pair's transition_state_storage contains status, ts_ids, reason and actual
-source evidence (path, SHA256, locator). Status: available, not_reported,
-reported_without_coordinates, extraction_failed, partial, conflicting or
-association_unresolved. The three absent-coordinate statuses and unresolved
-association have empty ts_ids. Partial/conflicting statuses link actual records.
-
-Each TS record contains:
-
-- ts_id, paper_id, source_label, source_occurrence_id (same real occurrence can be
-  reused; distinct occurrences with identical coordinates stay distinct).
-- geometry_status complete/partial/conflicting; limitations for noncomplete data;
-  geometry_origin=extracted_source, generated=false, optimized=false.
-- symbols, actual finite Nx3 coordinates_angstrom, ordered geometry_sha256:
-  SHA256 of newline-joined `symbol x:.8f y:.8f z:.8f`, no final newline. Retain
-  full precision in arrays; source_unit, to_angstrom_factor, raw_geometry_sha256
-  and unit_evidence preserve extraction/conversion binding.
-- source:{path,sha256,locator}; state:{total_charge,multiplicity,charge_origin,
-  multiplicity_origin}. Unknown values are null/origin unknown, not copied R/P
-  state. Preserve actual reviewed TS BE only if it exists.
-- associations:[{pair_id,candidate_id,role,evidence,mapping}]. Role is selected_path,
-  alternative_path or unresolved; unresolved associations have null pair_id.
-  Candidate ID always exists in the census. Non-null pair links are reciprocal
-  with that pair's ts_ids and require exact event/source evidence.
-- mapping:{status,ts_to_reactant_0based,ts_to_product_0based,reason} per association.
-  Verified maps are injective/element-preserving native TS-row→common-endpoint
-  arrays; partial maps use null entries, unresolved maps use null arrays. A full
-  TS covers the complete pool. New verified reviews require complete full-pool
-  maps. Active-only maps with omitted spectators remain partial.
+The single [TS authority](transition-states.md) defines extraction, storage,
+association, mapping receipts and coverage. Use `scripts/transition_states.py`
+for preflight. Export and final readback call its same `validate` function.
+New exports store `ts_mapping_review_policy` and `ts_mapping_coverage` metadata.
 
 ## Commands and validation
 
@@ -162,15 +121,9 @@ checks. It never invents missing inherited source verification. All current data
 are in input.json.gz; validation does not recursively load an old pipeline or
 require its installation. Paper-local preference and joint preference remain
 separate metadata. A scoped import is not authorization to review other authors.
-The newly reviewed subset also rejects known multiatom numerical components with
-every atom fixed, even if an old receipt incorrectly calls them optimized. The
-inherited baseline qualification remains explicitly historical; it is not a new
-certification under changed qualification rules.
-For newly reviewed g-xTB receipts, readback also reconstructs each native initial
-fixed set from the mapped source R/P matrices and direct shell under
-[geometry](geometry.md). A legacy frozen list or stale resonance encoding does
-not supply that proof; actual post-failure additions remain supplemental trace
-entries. This does not recertify inherited numerical inputs.
+Newly reviewed numerical receipts follow [geometry](geometry.md), including
+single atoms, movable degrees of freedom and the source shell/reaction fixed set.
+Inherited data follows the hash-bound scope contract above.
 
 The optional `inherited_ts_reclassifications` list passed to
 `scoped_collection.build` uses registered hash-bound reviews from
@@ -179,7 +132,7 @@ The optional `inherited_ts_reclassifications` list passed to
 archived payload and original compressed bytes with the actual bound baseline
 rows, verifies the current paper TS census, and stores both review and literal
 archive in pathway-audit metadata. Source-character rules remain in
-[sources](sources.md).
+[transition states](transition-states.md).
 
 Stored CBC descriptors may reference the full matrix cell in overlapping motifs
 or give additive electronic channels. For each referenced cell, either all values

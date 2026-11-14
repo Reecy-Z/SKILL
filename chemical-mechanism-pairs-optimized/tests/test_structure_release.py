@@ -9,23 +9,14 @@ import test_source_transition_states as ts_fixture
 import test_reaction_labels as label_fixture
 
 class DirectRelease(unittest.TestCase):
-    def test_current_duplicate_guard_includes_source_point_and_preserves_inherited_semantics(self):
-        import selection
+    def test_current_duplicate_guard_includes_source_point(self):
         a=copy.deepcopy(self.b['pairs'][0]);b=copy.deepcopy(a)
-        a['pair_id']='A';b['pair_id']='B'
         for p in (a,b):
             for side in ('reactant','product'):
                 p[side]['source_coordinates_angstrom']=copy.deepcopy(p[side]['coordinates_angstrom'])
-        current={'selection':{'physical_point_policy':selection.MATRIX_POINT_POLICY}}
-        self.assertEqual(core.duplicate_identity(current,a),core.duplicate_identity(current,b))
+        self.assertEqual(core.duplicate_identity(a),core.duplicate_identity(b))
         b['reactant']['source_coordinates_angstrom'][0][0]+=.01
-        self.assertNotEqual(core.duplicate_identity(current,a),core.duplicate_identity(current,b))
-        scoped={'scoped_recovery':{'reviewed_selection':current['selection'],
-                                  'inherited_record_sha256':{'pairs':{}}}}
-        self.assertEqual(core.duplicate_identity(current,b),core.duplicate_identity(scoped,b))
-        scoped['scoped_recovery']['inherited_record_sha256']['pairs']={'A':'old','B':'old'}
-        self.assertEqual(core.duplicate_identity(scoped,a),core.duplicate_identity(scoped,b))
-        self.assertEqual(core.duplicate_identity({},a),core.duplicate_identity({},b))
+        self.assertNotEqual(core.duplicate_identity(a),core.duplicate_identity(b))
 
     def test_namespace_preserves_whole_route_and_local_step_preferences(self):
         import scoped_collection
@@ -409,6 +400,24 @@ class DirectRelease(unittest.TestCase):
         with patch.object(core,'check',wraps=core.check) as check:
             self.assertTrue(core.validate(self.root/'m')['passed'])
         self.assertEqual(check.call_count,1)
+    def test_release_without_current_ts_contract_is_rejected(self):
+        core.write(self.b,self.root/'current')
+        bundle=core.load(self.root/'current/input.json.gz')
+        bundle.pop('ts_mapping_review_policy')
+        core.save(self.root/'current/input.json.gz',bundle)
+        manifest=core.load(self.root/'current/release.json')
+        manifest['input_digest']=core.digest(bundle)
+        core.save(self.root/'current/release.json',manifest)
+        with self.assertRaisesRegex(ValueError,'current TS review contract'):
+            core.read(self.root/'current')
+
+    def test_production_cli_accepts_only_current_commands_and_flag(self):
+        for args in (['export'],['validate'],['run','--output',str(self.root),'--xtb-executable','unused']):
+            run=subprocess.run([sys.executable,str(ROOT/'scripts/production_pairs.py'),*args],
+                               capture_output=True,text=True)
+            self.assertNotEqual(run.returncode,0)
+            self.assertIn('error:',run.stderr)
+
     def test_scientific_negative_controls(self):
         mutations=[lambda b:b['pairs'][0]['reactant'].update(multiplicity=2),lambda b:b['pairs'][0]['reactant']['tmc_be'].update(B=[[6]]),lambda b:b['transition_states'][0].update(generated=True),lambda b:b['transition_states'][0]['associations'][0].update(pair_id='wrong'),lambda b:b['candidates'].clear()]
         for i,f in enumerate(mutations):

@@ -13,74 +13,14 @@ import numpy as np
 from geometry_checks import check_quantum
 
 POLICY = 'reviewed_qualified_generated_raw_source_v1'
-REGISTERED_REVIEWS = {
-    'Liu173_dppp5_conditional_M1_raw_BE_source_20261107_v1':
-        'd2bb2db0df59feea535fb6e103f62016f233695266ff6af10a30431c68eea738',
-    'Liu173_dppm3_diagram_generated_raw_source_20261107_v1':
-        '08dc3feee0adefbbb99aae90b1557217554df51797db954638342d8b8079a272',
-    'Wu064_generated_Rh8a_raw_source_20261107_v1':
-        '659da497185275102060638206d05f2ec4858d22934eb7f0d610f349089aaebb',
-    'Eisenstein090_Ru_DOX_I_diagram_generated_raw_source_20261107_v1':
-        '7f3a8050e39ba982b8841c6ae7a22c56f35039acad8a17480d95eef50320c1ac',
-    'Liu113_26_I2_CC_generated_raw_source_20261107_v1':
-        'ba1f3de8bd709e714d8940b33ea387ad537c54d03ac703273ea0e78284786b6b',
-    'Liu113_23_I5_CC_generated_raw_source_20261107_v1':
-        'ce3d0ba4455431b5735c596c330ade408113cb0c9bc3fe5dd2fa5f3f1c870b24',
-    'Liu113_23_I6_CC_generated_raw_source_20261107_v1':
-        'faf2843d8e1713a13fbad6243369424ebc041a5cbd89643fc181c4594c392af2',
-}
-REGISTERED_SOURCE_ORIGINS = {
-    'Liu173_dppp5_conditional_M1_raw_BE_source_20261107_v1':
-        'source_defined_constructed_endpoint_173_conditional_M1_v1',
-    'Liu173_dppm3_diagram_generated_raw_source_20261107_v1':
-        'source_defined_constructed_endpoint_173_current_v2',
-    'Wu064_generated_Rh8a_raw_source_20261107_v1':
-        'user_authorized_R_TS_constructed_product',
-    'Eisenstein090_Ru_DOX_I_diagram_generated_raw_source_20261107_v1':
-        'paper090_source_diagram_constructed_metal_current_v2',
-    'Liu113_26_I2_CC_generated_raw_source_20261107_v1':
-        'user_authorized_R_TS_constructed_product_p113_current_v1',
-    'Liu113_23_I5_CC_generated_raw_source_20261107_v1':
-        'user_authorized_R_TS_constructed_product_p113_current_v1',
-    'Liu113_23_I6_CC_generated_raw_source_20261107_v1':
-        'user_authorized_R_TS_constructed_product_p113_current_v1',
-}
-# These newly registered source references require independent reconstruction
-# even when the subsequent production optimization has an ordinary trace.
-REQUIRED_ENDPOINT_REVIEW_ORIGINS = {
-    'source_defined_constructed_endpoint_173_conditional_M1_v1',
-    'source_defined_constructed_endpoint_173_current_v2',
-    'user_authorized_R_TS_constructed_product_p113_current_v1',
-}
-REQUIRED_ENDPOINT_SOURCE_PARENTS = {
-    '173:dppp_5_conditional',
-    '173:dppm_3_current',
-    'constructed:26---I-2_CC', 'constructed:23---I-5_CC', 'constructed:23---I-6_CC',
-}
-
-# One exact reviewed reference contains both a raw-ILP failure restart and a
-# subsequent full-BE-delta restart. Its approved checker replays every physical
-# evidence check; other registered references retain the linear contract below.
-REGISTERED_COMPLETE_TRACE_CHECKERS = {
-    'Liu173_dppp5_conditional_M1_raw_BE_source_20261107_v1':
-        'aa93004256a25fd4c414e4280248d0171816a8e280d158b142972f77982dc9b1',
-}
-
-
-# Exact reviewed Liu172 complete physical SOURCE OUTPUT traces (six references).
-REGISTERED_REVIEWS.update({'Liu172_f17e9a3bce7541747a3b_generated_OUTPUT_20261108_v1': '02f649da56876e782ead512086a6b91fcfa2218dec3934e6c78bcd54c4cc14f2', 'Liu172_b194e8fa462eb6e8d266_generated_OUTPUT_20261108_v1': 'b69249d74485158d2ca2326da1b86a5f0ca0be8face9c9393432d40daee3f667', 'Liu172_8623c97f0961e35004f2_generated_OUTPUT_20261108_v1': 'af046a58897ae9886a617f363c4a984f14f5334148254eb07cadeac06f5adfa3', 'Liu172_801e7e45c5942f6e8fcd_generated_OUTPUT_20261108_v1': '39168be366cda26d70a8bb6537c9b00f4881b3211c6c5469465be2b12284f7ab', 'Liu172_c9a3aaca741edfc463cd_generated_OUTPUT_20261108_v1': '32454e952c9a787f3afa15c63eb6c313e6f86832772adf307985298b4863e750', 'Liu172_adbca728397b25eb0fc5_generated_OUTPUT_20261108_v1': '56008a87108d73ae8c9cbad577466c1e4c4824a4c10bf7bbfbf917c7419d1bb0'})
-REGISTERED_SOURCE_ORIGINS.update({'Liu172_f17e9a3bce7541747a3b_generated_OUTPUT_20261108_v1': 'paper172_source_diagram_generated_current_qualified_v1', 'Liu172_b194e8fa462eb6e8d266_generated_OUTPUT_20261108_v1': 'paper172_source_diagram_generated_current_qualified_v1', 'Liu172_8623c97f0961e35004f2_generated_OUTPUT_20261108_v1': 'paper172_source_diagram_generated_current_qualified_v1', 'Liu172_801e7e45c5942f6e8fcd_generated_OUTPUT_20261108_v1': 'paper172_source_diagram_generated_current_qualified_v1', 'Liu172_c9a3aaca741edfc463cd_generated_OUTPUT_20261108_v1': 'paper172_source_diagram_generated_current_qualified_v1', 'Liu172_adbca728397b25eb0fc5_generated_OUTPUT_20261108_v1': 'paper172_source_diagram_generated_current_qualified_v1'})
-REGISTERED_COMPLETE_TRACE_CHECKERS.update({'Liu172_f17e9a3bce7541747a3b_generated_OUTPUT_20261108_v1': '9a830b8334b7433c7edaa3adfb2566e5589f50e4ed471391e7e85ee8ded33451', 'Liu172_b194e8fa462eb6e8d266_generated_OUTPUT_20261108_v1': '9a830b8334b7433c7edaa3adfb2566e5589f50e4ed471391e7e85ee8ded33451', 'Liu172_8623c97f0961e35004f2_generated_OUTPUT_20261108_v1': '9a830b8334b7433c7edaa3adfb2566e5589f50e4ed471391e7e85ee8ded33451', 'Liu172_801e7e45c5942f6e8fcd_generated_OUTPUT_20261108_v1': '9a830b8334b7433c7edaa3adfb2566e5589f50e4ed471391e7e85ee8ded33451', 'Liu172_c9a3aaca741edfc463cd_generated_OUTPUT_20261108_v1': '9a830b8334b7433c7edaa3adfb2566e5589f50e4ed471391e7e85ee8ded33451', 'Liu172_adbca728397b25eb0fc5_generated_OUTPUT_20261108_v1': '9a830b8334b7433c7edaa3adfb2566e5589f50e4ed471391e7e85ee8ded33451'})
-REQUIRED_ENDPOINT_REVIEW_ORIGINS.update({'paper172_source_diagram_generated_current_qualified_v1'})
-REQUIRED_ENDPOINT_SOURCE_PARENTS.update({'172_Fig7.17_Cross_side_E_to_Z_C:qualified_OUTPUT:b194e8fa462eb6e8d266b35bc086d9471713b5424f8f5df5a4fe31b607ff0c4c', '172_Scheme76_distal_C:qualified_OUTPUT:adbca728397b25eb0fc5e84b112bdb2acc5f337f55ed53a17d5d24da757f8157', '172_Fig7.17_Cross_side_Z_to_E_C:qualified_OUTPUT:8623c97f0961e35004f2d977d485c505c7727da113ea174e74b466e24a52eec8', '172_Fig7.17_Cross_bottom_E_to_E_C:qualified_OUTPUT:f17e9a3bce7541747a3bff14ebb611bc6ec9811a1303602d180a2d727adef25c', '172_Scheme713_R_second_OA:qualified_OUTPUT:c9a3aaca741edfc463cdc3076cf1c5f0d515295e1c87f6c55479b9d21df57542', '172_Scheme71_first_C:qualified_OUTPUT:801e7e45c5942f6e8fcd5e2b49fe08fc48348116935ea5290f02a4a512ac3370'})
-
-
-# Exact reviewed Liu172 production-failure-derived SOURCE OUTPUT traces (ten references).
-REGISTERED_REVIEWS.update({'Liu172_14f3ce1376e390c289fe_generated_OUTPUT_20261108_v1': '632275726bb32f0b1c0060fe960f5979fb774b9f1b4513511ab20a7afb1510ca', 'Liu172_34343d17c92df2480000_generated_OUTPUT_20261108_v1': '2ab63da261a636178059b5ea66de281c6195e3ffe832a5abf440099ba6d83a95', 'Liu172_3901e3c874ec4325c72c_generated_OUTPUT_20261108_v1': '54bcecbc67e97c5e725e73f5fdd8f677f170035b51ff5d263b8d380f9986cd72', 'Liu172_3b060f464360fa01540a_generated_OUTPUT_20261108_v1': '8189a96bb5710819ad200a9a31cbaf15a749b35a5584e38623bc55a0e79d05bb', 'Liu172_5bb29a08917fbcb7369e_generated_OUTPUT_20261108_v1': 'c20deb2e4791dee11031169a850ba13544db1ec77cfbaeb25e6fe95e31baaec5', 'Liu172_25b93e6f9cc1f5980b4c_generated_OUTPUT_20261108_v1': '68310c60b952279ae8b9a0aa8e443440b5ac37e732299354db24359221551cad', 'Liu172_f08d9bec6167082383c1_generated_OUTPUT_20261108_v1': 'fc462cf97b8564c5faf58163a89a007d3fef831e993625a3042b3bc407bc4135', 'Liu172_88458f9dd27b383ef2ab_generated_OUTPUT_20261108_v1': 'deca70fe24bcb3c57c8666fe427f4908ae70ecef8f8f33488520fe3b3ee8b4af', 'Liu172_2ba11458ae4567d2d01b_generated_OUTPUT_20261108_v1': 'ebdbb00fb0e49e99aa258dc77b9484b108dc2038b3b2d1b27e1788264fc8039e', 'Liu172_5554c9035d8a2e0c617e_generated_OUTPUT_20261108_v1': 'c014ba80af616d814ef33f006db83eb1cdc96d6e29cd48c2d02e5d37882abef7'})
-REGISTERED_SOURCE_ORIGINS.update({'Liu172_14f3ce1376e390c289fe_generated_OUTPUT_20261108_v1': 'paper172_source_diagram_generated_current_qualified_v1', 'Liu172_34343d17c92df2480000_generated_OUTPUT_20261108_v1': 'paper172_source_diagram_generated_current_qualified_v1', 'Liu172_3901e3c874ec4325c72c_generated_OUTPUT_20261108_v1': 'paper172_source_diagram_generated_current_qualified_v1', 'Liu172_3b060f464360fa01540a_generated_OUTPUT_20261108_v1': 'paper172_source_diagram_generated_current_qualified_v1', 'Liu172_5bb29a08917fbcb7369e_generated_OUTPUT_20261108_v1': 'paper172_source_diagram_generated_current_qualified_v1', 'Liu172_25b93e6f9cc1f5980b4c_generated_OUTPUT_20261108_v1': 'paper172_source_diagram_generated_current_qualified_v1', 'Liu172_f08d9bec6167082383c1_generated_OUTPUT_20261108_v1': 'paper172_source_diagram_generated_current_qualified_v1', 'Liu172_88458f9dd27b383ef2ab_generated_OUTPUT_20261108_v1': 'paper172_source_diagram_generated_current_qualified_v1', 'Liu172_2ba11458ae4567d2d01b_generated_OUTPUT_20261108_v1': 'paper172_source_diagram_generated_current_qualified_v1', 'Liu172_5554c9035d8a2e0c617e_generated_OUTPUT_20261108_v1': 'paper172_source_diagram_generated_current_qualified_v1'})
-REGISTERED_COMPLETE_TRACE_CHECKERS.update({'Liu172_14f3ce1376e390c289fe_generated_OUTPUT_20261108_v1': '9a830b8334b7433c7edaa3adfb2566e5589f50e4ed471391e7e85ee8ded33451', 'Liu172_34343d17c92df2480000_generated_OUTPUT_20261108_v1': '9a830b8334b7433c7edaa3adfb2566e5589f50e4ed471391e7e85ee8ded33451', 'Liu172_3901e3c874ec4325c72c_generated_OUTPUT_20261108_v1': '9a830b8334b7433c7edaa3adfb2566e5589f50e4ed471391e7e85ee8ded33451', 'Liu172_3b060f464360fa01540a_generated_OUTPUT_20261108_v1': '9a830b8334b7433c7edaa3adfb2566e5589f50e4ed471391e7e85ee8ded33451', 'Liu172_5bb29a08917fbcb7369e_generated_OUTPUT_20261108_v1': '9a830b8334b7433c7edaa3adfb2566e5589f50e4ed471391e7e85ee8ded33451', 'Liu172_25b93e6f9cc1f5980b4c_generated_OUTPUT_20261108_v1': '9a830b8334b7433c7edaa3adfb2566e5589f50e4ed471391e7e85ee8ded33451', 'Liu172_f08d9bec6167082383c1_generated_OUTPUT_20261108_v1': '9a830b8334b7433c7edaa3adfb2566e5589f50e4ed471391e7e85ee8ded33451', 'Liu172_88458f9dd27b383ef2ab_generated_OUTPUT_20261108_v1': '9a830b8334b7433c7edaa3adfb2566e5589f50e4ed471391e7e85ee8ded33451', 'Liu172_2ba11458ae4567d2d01b_generated_OUTPUT_20261108_v1': '9a830b8334b7433c7edaa3adfb2566e5589f50e4ed471391e7e85ee8ded33451', 'Liu172_5554c9035d8a2e0c617e_generated_OUTPUT_20261108_v1': '9a830b8334b7433c7edaa3adfb2566e5589f50e4ed471391e7e85ee8ded33451'})
-REQUIRED_ENDPOINT_REVIEW_ORIGINS.update({'paper172_source_diagram_generated_current_qualified_v1'})
-REQUIRED_ENDPOINT_SOURCE_PARENTS.update({'172_Scheme76_distal_C:qualified_OUTPUT:5554c9035d8a2e0c617e1aada9843b115ad38b6488fc7c5902b6f4be68323678', '172_Scheme71_first_C:qualified_OUTPUT:f08d9bec6167082383c15dbf3b8e774995732884d28ae712f696e590e357dcce', '172_Fig7.17_Cross_side_Z_to_E_C:qualified_OUTPUT:5bb29a08917fbcb7369e0190bfa12f1e7482bb6e045466f03420ec870343d2f6', '172_Fig7.17_Cross_side_Z_to_E_C:qualified_OUTPUT:3b060f464360fa01540a6604bd4f75c029018bf3cc2443e281917fea484f42f9', '172_Fig7.17_Cross_bottom_E_to_E_C:qualified_OUTPUT:14f3ce1376e390c289fec2dd38a5829ba70553ebd3b17f2c1872368c280d4d52', '172_Fig7.17_Cross_side_E_to_Z_C:qualified_OUTPUT:3901e3c874ec4325c72c5c713219b1ab3927b46043a7e456783708f1d63079a6', '172_Fig7.17_Cross_side_E_to_Z_C:qualified_OUTPUT:34343d17c92df248000078dd539f04ecf11c2ba80f77f8a59891c86784f429cf', '172_Scheme713_R_second_OA:qualified_OUTPUT:88458f9dd27b383ef2abacb8279fcab1ba6e12780b5c89cbfb20348fb3d7f65b', '172_Scheme76_distal_C:qualified_OUTPUT:2ba11458ae4567d2d01b40aed4710de0350ae9662e4db501976fae3d65026aa1', '172_Scheme71_first_C:qualified_OUTPUT:25b93e6f9cc1f5980b4cb484e9f0a2873915cb7b3cf2c6da28d6a97779e31790'})
+_registry = json.loads((Path(__file__).with_name('source_registry.json')).read_text())['generated_raw_source']
+REGISTERED_COMPLETE_TRACE_CHECKERS = _registry['REGISTERED_COMPLETE_TRACE_CHECKERS']
+REGISTERED_REVIEWS = _registry['REGISTERED_REVIEWS']
+REGISTERED_SOURCE_ORIGINS = _registry['REGISTERED_SOURCE_ORIGINS']
+REQUIRED_ENDPOINT_REVIEW_ORIGINS = set(_registry['REQUIRED_ENDPOINT_REVIEW_ORIGINS'])
+REQUIRED_ENDPOINT_SOURCE_PARENTS = set(_registry['REQUIRED_ENDPOINT_SOURCE_PARENTS'])
+RETIRED_REVIEWS = _registry['RETIRED_REVIEWS']
+del _registry
 
 
 def checked_endpoint(endpoint):
@@ -240,8 +180,9 @@ def checked(option, original, reference):
                 and document.get('review_complete') is True
                 and document.get('checker', {}).get('sha256') == checker_sha,
                 'Unregistered complete generated-reference trace checker')
-        from source_extension_guards import _guard
-        return _guard(document['checker']['path'], checker_sha).checked(document, original, reference)
+        from source_extension_guards import _guard, isolated_stereo_settings
+        with isolated_stereo_settings():
+            return _guard(document['checker']['path'], checker_sha).checked(document, original, reference)
     binding = original['binding']
     require(document.get('schema_version') == 1 and document.get('policy') == POLICY
             and document.get('review_complete') is True,

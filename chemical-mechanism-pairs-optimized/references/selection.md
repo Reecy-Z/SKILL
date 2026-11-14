@@ -36,9 +36,8 @@ New prepared selections and scoped collections use
 exact B/mask matrices define the electron model; optional OS/CBC descriptors,
 their ordering and redundant radical annotation do not create distinct points.
 Individual molecular/source checks still validate any supplied annotations.
-Existing selections without this field retain `literal_full_be_v1` checksum
-validation. New preparation tags the new policy and migrates verified old aliases to
-the new key while keeping original review-integrity hashes and payloads intact.
+Preparation and readback use this single physical-point policy. Preserve the
+original review-integrity hashes and payloads as separate provenance.
 
 Each comparison endpoint requires `graph_identity`:
 

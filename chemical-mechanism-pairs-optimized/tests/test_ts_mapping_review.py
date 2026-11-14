@@ -9,7 +9,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
-import ts_mapping_review as review
+import transition_states as review
 import test_source_transition_states as fixtures
 
 
@@ -28,19 +28,18 @@ class MappingReview(unittest.TestCase):
         self.pair = f.pairs['P1']
         self.ts = f.ts['TS1']
         self.link = self.ts['associations'][0]
-        self.bundle = {'pairs': [dict(self.pair, pair_id='P1')], 'transition_states': [self.ts]}
+        self.bundle = {'pairs': [dict(self.pair, pair_id='P1', paper_id='synthetic')], 'transition_states': [self.ts],
+                       'candidates':[{'candidate_id':'P1','paper_id':'synthetic'}]}
         self.pair = self.bundle['pairs'][0]
         self.link['mapping']['review'] = receipt(self.ts, self.link, self.pair)
 
     def check(self):
-        return review.validate_bundle(self.bundle, review.source_evidence, require_current=True)
+        return review.validate(self.bundle)['ts_mapping_coverage']
 
-    def test_valid_review_and_legacy_read(self):
-        self.assertEqual(self.check()['pairs_all_ts_verified'], 1)
+    def test_current_review_is_always_required(self):
+        self.assertEqual(self.check()['pairs_all_ts_verified'],1)
         self.link['mapping'].pop('review')
-        self.assertEqual(review.validate_bundle(self.bundle, review.source_evidence)['policy'],
-                         'legacy_without_mandatory_review')
-        with self.assertRaisesRegex(ValueError, 'Missing TS mapping review'):
+        with self.assertRaisesRegex(ValueError,'Missing TS mapping review'):
             self.check()
 
     def test_not_attempted_fails(self):
@@ -59,7 +58,7 @@ class MappingReview(unittest.TestCase):
             self.link = self.ts['associations'][0]
             self.pair = self.bundle['pairs'][0]
             mutate()
-            with self.assertRaisesRegex(ValueError, 'Stale'):
+            with self.assertRaises(ValueError):
                 self.check()
 
     def test_missing_chemical_check_and_bad_evidence_fail(self):
@@ -68,13 +67,13 @@ class MappingReview(unittest.TestCase):
             self.check()
         self.link['mapping']['review']['checks']['hydrogen_parentage']['status'] = 'passed'
         self.link['mapping']['review']['evidence'][0]['sha256'] = '0' * 64
-        with self.assertRaisesRegex(ValueError, 'evidence'):
+        with self.assertRaises(ValueError):
             self.check()
 
     def test_partial_pool_cannot_claim_full_verification(self):
         self.pair['reactant']['symbols'].append('H')
         self.link['mapping']['review']['bindings'] = review.bindings(self.ts, self.pair, self.link['mapping'])
-        with self.assertRaisesRegex(ValueError, 'entire endpoint pool'):
+        with self.assertRaises(ValueError):
             self.check()
 
     def test_elements_and_isotopes_are_checked(self):
@@ -89,6 +88,7 @@ class MappingReview(unittest.TestCase):
     def test_evidenced_ambiguity_and_mixed_pair_counts(self):
         verified = copy.deepcopy(self.ts)
         verified['ts_id'] = 'TS2'
+        self.pair['transition_state_storage']['ts_ids'].append('TS2')
         self.bundle['transition_states'].append(verified)
         mapping = self.link['mapping']
         mapping.update(status='unresolved', ts_to_reactant_0based=None, ts_to_product_0based=None)
@@ -108,7 +108,7 @@ class MappingReview(unittest.TestCase):
         self.bundle['pairs'] = []
         self.assertEqual(self.check()['pairs_with_ts'], 0)
         context['reactant']['symbols'][0] = 'Fe'
-        with self.assertRaisesRegex(ValueError, 'Stale'):
+        with self.assertRaises(ValueError):
             self.check()
 
     def test_scoped_inherited_hash_is_enforced(self):

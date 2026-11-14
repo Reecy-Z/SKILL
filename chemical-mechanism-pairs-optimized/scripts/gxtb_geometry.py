@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Run one gas-phase g-xTB calculation without changing source structures.
 
-The public ``run_xtb`` accepts Cartesian coordinates in Angstrom and atom
-indices starting at zero. It uses xTB's exact $fix group, not a restraint.
+The public ``run_gxtb`` accepts Cartesian coordinates in Angstrom and atom
+indices starting at zero. It uses the exact $fix group, not a restraint.
 Every call owns a new subdirectory of ``workdir``; only files in that newly
 created directory are cleaned. A failed calculation is never labeled an
 optimized geometry. Energy units are Hartree; energies with different charge,
@@ -32,7 +32,7 @@ from typing import Any, Iterable, Sequence
 import numpy as np
 
 
-DEFAULT_XTB_EXECUTABLE = shutil.which("gxtb") or "gxtb"
+DEFAULT_GXTB_EXECUTABLE = shutil.which("gxtb") or "gxtb"
 FROZEN_TOLERANCE_ANGSTROM = 1e-6
 LOG_LIMIT_BYTES = 64 * 1024
 # The array index is the atomic number. No topology, hydrogen, or atom-order
@@ -165,7 +165,7 @@ def _stop_process_group(process: subprocess.Popen) -> None:
     process.wait()
 
 
-def run_xtb(
+def _compute_gxtb(
     symbols: Sequence[str],
     coordinates: Sequence[Sequence[float]],
     charge: int,
@@ -244,7 +244,7 @@ def run_xtb(
                       elapsed_seconds=round(time.monotonic() - started, 6))
         return result
 
-    requested_binary = os.environ.get("GXTB_EXECUTABLE", DEFAULT_XTB_EXECUTABLE)
+    requested_binary = os.environ.get("GXTB_EXECUTABLE", DEFAULT_GXTB_EXECUTABLE)
     executable = shutil.which(requested_binary)
     if executable is None:
         result.update(status="missing_executable", error=f"xTB executable not found: {requested_binary}",
@@ -254,7 +254,7 @@ def run_xtb(
     try:
         root = Path(workdir).expanduser().resolve()
         root.mkdir(parents=True, exist_ok=True)
-        run_directory = Path(tempfile.mkdtemp(prefix="xtb_run_", dir=root))
+        run_directory = Path(tempfile.mkdtemp(prefix="gxtb_run_", dir=root))
         result["run_directory"] = str(run_directory)
         input_xyz = run_directory / "input.xyz"
         input_xyz.write_text(
@@ -279,8 +279,6 @@ def run_xtb(
         command.append("--gxtb")
         if optimize:
             command.extend(["--opt", "tight"])
-            if engine == "inertial":
-                command.extend(["--cycles", "1000"])
         result["command"] = command
         stdout_path = run_directory / "xtb.stdout.log"
         stderr_path = run_directory / "xtb.stderr.log"
@@ -381,11 +379,10 @@ def run_xtb(
     return result
 
 
-_uncached_run_xtb = run_xtb
 
-def run_xtb(symbols, coordinates, charge, multiplicity, frozen_indices_0based,
+def run_gxtb(symbols, coordinates, charge, multiplicity, frozen_indices_0based,
             workdir, threads=1, timeout_s=300, optimize=True):
-    from workflow_cache import cached_xtb
-    return cached_xtb(_uncached_run_xtb, symbols, coordinates, charge, multiplicity,
+    from workflow_cache import cached_gxtb
+    return cached_gxtb(_compute_gxtb, symbols, coordinates, charge, multiplicity,
                       frozen_indices_0based, workdir, threads, timeout_s, optimize,
-                      helper=__file__, default_executable=DEFAULT_XTB_EXECUTABLE)
+                      helper=__file__, default_executable=DEFAULT_GXTB_EXECUTABLE)

@@ -12,7 +12,7 @@ Do not replace a conflicting native geometry to evade its unresolved source issu
   stereo of the complete product pool. Derive a P seed by the supported changes.
 - **Diagram-defined R/P:** the article/SI resolves complete R/P models and a single
   event without a TS coordinate anchor. Use the explicit no-TS gates in
-  [models](models.md); reported drawings/barriers remain separate provenance.
+  [transition states](transition-states.md); reported drawings/barriers remain separate provenance.
 - **Free participant:** a source-identified reagent, ligand, solvent or coproduct
   can be built from an explicit identity/protonation/q/M specification. The
   `fragment_construction.py` helper handles connected zero-metal closed-shell
@@ -24,8 +24,7 @@ configurations distinguish the actual source model; local nonplanarity or a sign
 volume alone does not establish a required stable stereocenter. A source-compatible
 labile donor conformation may be a declared generated representative without an
 author-assigned configurational claim. Never add atoms/reservoirs
-solely to balance a guessed step. Do not generate, complete or optimize a missing
-TS, or use an imaginary-frequency number as a normal-mode vector.
+solely to balance a guessed step. TS coordinate eligibility follows [transition states](transition-states.md).
 
 A source-unassigned absolute enantiomer may be constructed by reflecting an
 entire independently defined physical component when no source-fixed external

@@ -12,14 +12,14 @@ not additional admission rules. Explicit user instructions take precedence.
 | Task | Read |
 | --- | --- |
 | Scope, one-paper ownership, resume, caching and completion | [Workflow](references/workflow.md) |
-| Raw materials, occurrences, source identity, state and atom mapping | [Sources](references/sources.md) |
+| Raw materials, source identity/state and R/P atom mapping | [Sources](references/sources.md) |
 | Author-model TMC-BE and supported electronic extensions | [Models](references/models.md) |
 | g-xTB, fixed atoms, adaptive retries, single atoms and normalization | [Geometry](references/geometry.md) |
 | Missing R/P construction and provenance | [Endpoints](references/endpoints.md) |
 | Complete pathways, strict graph filtering and dominance receipts | [Selection](references/selection.md) |
 | Broad/fine labels, uncertainty and taxonomy | [Labels](references/labels.md) |
 | TS extraction, source association, atom mapping review and coverage | [Transition states](references/transition-states.md) |
-| Production inputs, TS storage and final release commands | [Release](references/release.md) |
+| Production inputs, release storage and commands | [Release](references/release.md) |
 
 Read workflow and sources for a new paper, then only the references needed for
 its stages. Skill maintenance does not start or resume paper processing.
@@ -35,6 +35,7 @@ engine without the required interface. New geometry uses `GXTB_EXECUTABLE`.
 
 - `scripts/parse_materials.py`: raw extraction.
 - `scripts/production_pairs.py stage/run`: reviewed BE, mapping and numerical work.
+- `scripts/transition_states.py`: unified TS preflight and coverage.
 - `scripts/structure_release/prepare_selection.py`: prepare the strict accepted set.
 - `scripts/structure_release/export.py`, `combine.py`: write new releases.
 - `scripts/structure_release/validate.py`: independent final readback.

@@ -172,18 +172,13 @@ class SelectionTests(Fixture):
         b['product']['source_tmc_be']['CBC']=copy.deepcopy(cbc)
         b['product']['source_tmc_be']['CBC'][0]['records'].reverse()
         bundle=self.bundle([a,b]);bundle['selection']['policy']=selection.ALL_PATHS_POLICY
-        bundle['selection']['physical_point_policy']=selection.LEGACY_POINT_POLICY
-        legacy,_=selection.select(bundle)
-        self.assertEqual(len(legacy['pairs']),2)
-        selection.validate_selection(legacy)
         bundle['selection']['physical_point_policy']=selection.MATRIX_POINT_POLICY
         out,report=selection.select(bundle)
         self.assertEqual([p['pair_id']for p in out['pairs']],['a'])
         self.assertEqual(report['physical_duplicate_aliases'],{'b':'a'})
         for side in ('reactant','product'):
-            self.assertEqual(out['pairs'][0][side],legacy['pairs'][0][side])
+            self.assertEqual(out['pairs'][0][side],a[side])
         selection.validate_selection(out)
-        selection.validate_selection(legacy)
 
     def test_matrix_point_key_keeps_actual_physical_and_electronic_differences(self):
         pair=self.pair();key=selection.matrix_physical_point_key(pair)
@@ -198,21 +193,18 @@ class SelectionTests(Fixture):
         p=copy.deepcopy(pair);p['product']['graph_identity']['components'][0]['multiplicity']=3;variants.append(p)
         for p in variants:self.assertNotEqual(selection.matrix_physical_point_key(p),key)
 
-    def test_matrix_point_migrates_omitted_legacy_duplicate_aliases(self):
+    def test_repeated_current_preparation_retains_duplicate_aliases(self):
         a=self.pair('a');b=self.pair('b')
         b['reactant']['graph_identity']['review_note']='Different source review only'
         bundle=self.bundle([a,b]);bundle['selection']['policy']=selection.ALL_PATHS_POLICY
-        bundle['selection']['physical_point_policy']=selection.LEGACY_POINT_POLICY
-        legacy,_=selection.select(bundle);self.assertEqual(len(legacy['pairs']),1)
-        self.assertNotEqual(legacy['candidates'][0]['physical_record_sha256'],
-                            legacy['candidates'][1]['physical_record_sha256'])
-        migrated=copy.deepcopy(legacy)
-        migrated['selection']['physical_point_policy']=selection.MATRIX_POINT_POLICY
-        out,report=selection.select(migrated)
+        prepared,_=selection.select(bundle)
+        out,report=selection.select(prepared)
         self.assertEqual([p['pair_id']for p in out['pairs']],['a'])
         self.assertEqual(report['physical_duplicate_aliases'],{'b':'a'})
         selection.validate_selection(out)
-        selection.validate_selection(legacy)
+        invalid=copy.deepcopy(bundle)
+        invalid['selection']['physical_point_policy']='literal_full_be_v1'
+        with self.assertRaises(ValueError):selection.select(invalid)
 
     def test_new_preparation_tags_matrix_point_policy(self):
         out,_=selection.select(self.bundle([self.pair()]))
@@ -244,7 +236,7 @@ class SelectionTests(Fixture):
         b=self.bundle(b['pairs']+[c]);b['selection']['decisions']=[self.decision(['a','b'])]
         out,_=selection.select(b);self.assertEqual(out['pairs'],[]);selection.validate_selection(out)
     def test_failed_winner_does_not_promote_loser(self):
-        b=self.competing();selection.attach_comparisons(b)
+        b=self.competing();b['selection']['physical_point_policy']=selection.MATRIX_POINT_POLICY;selection.attach_comparisons(b)
         b['pairs']=b['pairs'][1:];b['candidates'][0].update(pair_id=None,disposition='held',reasons=['numerical_failure'],qualification_status='failed')
         b['selection']['decisions']=[self.decision(['a','b'])]
         out,_=selection.select(b);self.assertEqual(out['pairs'],[])
@@ -452,47 +444,17 @@ class MolecularAnnotationTests(unittest.TestCase):
             opt['reviewed_stereo_retry']['checker']={'path':str(path),'sha256':next(iter(APPROVED_CHECKERS))}
             with self.assertRaisesRegex(ValueError,'bytes are not approved'):checked_trace(opt)
 
-    def test_release_retains_actual_legacy_atomic_sp_without_relaxing_new_quantum(self):
-        from quantum_receipts import check_release_quantum
-        q={'method':'GFN2-xTB','optimization_requested':False,'status':'single_point',
+    def test_current_atomic_sp_contract_rejects_old_method(self):
+        q={'method':'g-xTB','optimization_requested':False,'status':'single_point',
            'symbols':['Br'],'coordinates_angstrom':[[0.,0.,0.]],'charge':-1,'multiplicity':1,
            'scc_converged':True,'frozen_verified':True,'atom_order_preserved':True,
            'optimization_converged':None,'geometry_optimization_applicability':'single_atom',
            'energy_hartree':-4.332231166472}
-        original=copy.deepcopy(q);check_release_quantum(q,1);self.assertEqual(q,original)
-        check_release_quantum(dict(q,component_optimizations=None),1)
-        with self.assertRaises(ValueError):check_quantum(q,1)
-        parent={'scc_converged':True,'frozen_verified':True,
-                'component_optimizations':[q],'component_atom_counts':[1]}
-        check_release_quantum(parent,1)
-        for mutation in ({'scc_converged':False},{'energy_hartree':float('nan')},
-                         {'multiplicity':2},{'optimization_converged':True},
-                         {'geometry_optimization_applicability':None},
-                         {'atom_order_preserved':False},{'method':'unknown'}):
-            with self.subTest(mutation=mutation),self.assertRaises(ValueError):
-                check_release_quantum(dict(q,**mutation),1)
-        with self.assertRaises(ValueError):check_release_quantum(q,2)
+        check_quantum(q,1)
+        with self.assertRaises(ValueError):check_quantum(dict(q,method='GFN2-xTB'),1)
+        with self.assertRaises(ValueError):check_quantum(q,2)
 
-    def test_legacy_component_records_cannot_hide_fully_fixed_molecule(self):
-        from molecules import current_qualification
-        q={'method':'GFN2-xTB','symbols':['O','C','O'],
-           'frozen_indices_0based':[0,1,2],'movable_atom_count':0}
-        e={'symbols':['O','C','O'],'source_tmc_be':{'B':[[4,2,0],[2,0,2],[0,2,4]],
-            'electron_count_mask':[[1,1,1]]*3},'optimization':{
-            'optimization_converged':True,'component_records':[{'optimization':q}]}}
-        p={'reactant':e,'product':copy.deepcopy(e)}
-        q['component_optimizations']=None
-        with self.assertRaisesRegex(ValueError,'Fully fixed multiatom'):current_qualification([p])
-        q['frozen_indices_0based']=[0,1];q['movable_atom_count']=1
-        p['product']=copy.deepcopy(e)
-        self.assertEqual(current_qualification([p])['legacy_component_receipts_checked'],2)
-        # A standardized parallel receipt cannot hide an invalid legacy leaf.
-        e['optimization'].update(component_atom_counts=[3],component_optimizations=[{
-            'frozen_indices_0based':[0]}])
-        q['movable_atom_count']=0
-        with self.assertRaisesRegex(ValueError,'Fully fixed multiatom'):current_qualification([p])
-
-    def test_new_gxtb_cannot_hide_in_legacy_component_wrapper(self):
+    def test_obsolete_component_wrapper_cannot_qualify_a_pair(self):
         from molecules import current_qualification
         q={'method':'g-xTB','initial_frozen_indices_0based':[],'frozen_indices_0based':[],
            'energy_hartree':-1.,'command':['fixture','--gxtb']}
@@ -500,12 +462,15 @@ class MolecularAnnotationTests(unittest.TestCase):
            'optimization':{'method':'independent_components','frozen_indices_0based':[],
                            'component_records':[{'optimization':copy.deepcopy(q)}]}}
         pair={'reactant':e,'product':copy.deepcopy(e)}
-        with self.assertRaisesRegex(ValueError,'outside standard'):current_qualification([pair])
+        with self.assertRaisesRegex(ValueError,'current component_optimizations'):
+            current_qualification([pair])
         for side in ('reactant','product'):
+            pair[side]['optimization'].pop('component_records')
             pair[side]['optimization'].update(component_atom_counts=[2],component_optimizations=[copy.deepcopy(q)])
         self.assertEqual(current_qualification([pair])['current_gxtb_initial_union_receipts_checked'],2)
-        pair['reactant']['optimization']['component_optimizations'][0]['energy_hartree']=-2.
-        with self.assertRaisesRegex(ValueError,'outside standard'):current_qualification([pair])
+        pair['reactant']['optimization']['component_optimizations'][0]['initial_frozen_indices_0based']=[1]
+        with self.assertRaisesRegex(ValueError,'initial fixed set differs'):
+            current_qualification([pair])
 
     def test_historical_optimized_flag_cannot_qualify_fixed_diatomic(self):
         from molecules import current_qualification

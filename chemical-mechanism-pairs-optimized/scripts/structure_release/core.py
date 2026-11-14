@@ -15,7 +15,7 @@ for key in ('OMP_NUM_THREADS','OPENBLAS_NUM_THREADS','MKL_NUM_THREADS','NUMEXPR_
 import lmdb
 import molecules
 import selection
-import ts_mapping_review
+import transition_states
 
 SCRIPTS=Path(__file__).resolve().parent.parent
 DBS=('pairs','transition_states','reaction_labels')
@@ -27,7 +27,6 @@ def helper(name):
     return mod
 
 
-ts_check=helper('validate_source_transition_states')
 label_check=helper('validate_reaction_labels')
 require=molecules.require
 
@@ -96,19 +95,9 @@ def pathway_review_check(bundle, hash_file=file_hash):
     return len(reviews)
 
 
-def duplicate_identity(bundle, pair):
-    """Honor current literal-point policy without migrating inherited records."""
-    recipe=bundle.get('scoped_recovery',{})
-    inherited=recipe.get('inherited_record_sha256',{}).get('pairs',{})
-    policy=bundle.get('selection',recipe.get('reviewed_selection',{})).get('physical_point_policy')
-    if policy==selection.MATRIX_POINT_POLICY and pair['pair_id'] not in inherited:
-        return digest([pair['paper_id'],selection.MATRIX_POINT_POLICY,
-                       selection.matrix_physical_point_key(pair)])
-    fields=('symbols','coordinates_angstrom','total_charge','multiplicity','tmc_be')
-    endpoints=[{**{k:pair[side][k] for k in fields},
-                'isotopes':pair[side].get('isotopes',[0]*len(pair[side]['symbols']))}
-               for side in ('reactant','product')]
-    return digest([pair['paper_id'],*endpoints])
+def duplicate_identity(pair):
+    return digest([pair['paper_id'],selection.MATRIX_POINT_POLICY,
+                   selection.matrix_physical_point_key(pair)])
 
 
 def check(bundle):
@@ -129,26 +118,14 @@ def check(bundle):
         require(label.get('record_compatible')is True,'Admitted pair has an incompatible annotation: '+pid)
     identities=set()
     for p in t['pairs'].values():
-        key=duplicate_identity(bundle,p)
+        key=duplicate_identity(p)
         require(key not in identities,'Duplicate identical R/P reaction in one paper')
         identities.add(key)
-    for ts in t['transition_states'].values():
-        for a in ts['associations']:
-            cid=a['candidate_id']
-            require(cid in candidates and candidates[cid]['paper_id']==ts['paper_id'], 'TS/candidate mismatch')
-            if a['pair_id'] is not None:
-                require(a['pair_id'] in t['pairs'] and t['pairs'][a['pair_id']]['paper_id']==ts['paper_id'],
-                        'TS linked to a different paper')
-                require(a['role']!='selected_path' or a['pair_id']==cid,
-                        'Selected TS linked to a different candidate pair')
     for label in bundle['reaction_labels']['labels']:
         require(label['pair_id'] in candidates and label['paper_id']==candidates[label['pair_id']]['paper_id'],
                 'Label/candidate mismatch')
     molecular_details=molecules.pairs(bundle['pairs'])
     qualification_details=molecules.current_qualification(bundle['pairs'])
-    ts_manifest={'schema_version':1,'storage_schema':'source_ts_v1',
-        'pairs':{k:p['transition_state_storage'] for k,p in t['pairs'].items()},
-        'transition_states':bundle['transition_states']}
     # Share source hashing across the two record checkers. Verify unique sources
     # once more at exit, instead of rehashing each occurrence or recursing inputs.
     source_hashes={}
@@ -156,21 +133,20 @@ def check(bundle):
         path=str(Path(path).resolve())
         if path not in source_hashes:source_hashes[path]=file_hash(path)
         return source_hashes[path]
-    old_ts,old_labels=ts_check.sha,label_check.sha
-    ts_check.sha=label_check.sha=cached_hash
+    old_labels=label_check.sha
+    label_check.sha=cached_hash
     try:
-        a=ts_check.validate(ts_manifest,t['pairs'],t['transition_states'])
+        a=transition_states.validate(bundle,hash_file=cached_hash)
         b=label_check.validate(bundle['reaction_labels'],list(candidates))
         selection_proof=selection.validate_selection(bundle, hash_file=cached_hash)
-        ts_coverage=ts_mapping_review.validate_bundle(bundle,ts_mapping_review.source_evidence)
         pathway_count=pathway_review_check(bundle,cached_hash)
         from source_extension_guards import validate as validate_source_extensions
         extension_count=validate_source_extensions(bundle,cached_hash)
-    finally:ts_check.sha,label_check.sha=old_ts,old_labels
+    finally:label_check.sha=old_labels
     for path,h in source_hashes.items():require(file_hash(path)==h,'Source changed during validation')
     return {'molecular_invariants':True,'molecular_details':molecular_details,
             'current_geometry_qualification':qualification_details,
-            'TS':a,'ts_mapping_coverage':ts_coverage,'labels':b,'selection':selection_proof,'unique_source_files':len(source_hashes),
+            'TS':a,'ts_mapping_coverage':a['ts_mapping_coverage'],'labels':b,'selection':selection_proof,'unique_source_files':len(source_hashes),
             'registered_source_extensions_checked':extension_count,
             'source_pathway_reviews_stored':pathway_count}
 
@@ -180,12 +156,11 @@ def write(bundle,output,*,copy_input=True,input_compression_level=9):
             'Input gzip compression level must be an integer from 0 to 9')
     bundle=copy.deepcopy(bundle) if copy_input else bundle
     for pair in bundle['pairs']:
-        pair.setdefault('record_schema','elementary_reaction_with_source_ts_v1')
+        pair.setdefault('record_schema',transition_states.PAIR_SCHEMA)
     output=Path(output)
     require(not output.exists() and not output.is_symlink(),'Output must be a new directory')
-    bundle['ts_mapping_review_policy']=ts_mapping_review.POLICY
-    ts_coverage=ts_mapping_review.validate_bundle(
-        bundle,ts_mapping_review.source_evidence,require_current=True)
+    bundle['ts_mapping_review_policy']=transition_states.POLICY
+    ts_coverage=transition_states.validate(bundle)['ts_mapping_coverage']
     t=tables(bundle); counts=summary(bundle)
     require(bundle.get('selection',{}).get('policy') in selection.POLICIES, 'Prepare strict selection with prepare_selection.py before export')
     require(set(bundle['selection'].get('result',{}).get('selected_candidate_ids',[]))==set(t['pairs']), 'Missing/stale selection result')
@@ -199,8 +174,8 @@ def write(bundle,output,*,copy_input=True,input_compression_level=9):
         with env.begin(write=True) as txn:
             for name,rows in t.items():
                 for key,value in rows.items():txn.put(key.encode(),zlib.compress(encode(value)),db=dbs[name])
-            metadata={'summary':counts,'transition_state_storage_schema':'source_ts_v1',
-                      'ts_mapping_review_policy':ts_mapping_review.POLICY,
+            metadata={'summary':counts,'transition_state_storage_schema':transition_states.SCHEMA,
+                      'ts_mapping_review_policy':transition_states.POLICY,
                       'ts_mapping_coverage':ts_coverage}
             if 'source_pathway_reviews'in bundle:metadata['source_pathway_reviews']=bundle['source_pathway_reviews']
             for key,value in metadata.items():
@@ -216,6 +191,8 @@ def read(release,*,retain_actual=True):
     """Compare every stored row; optionally avoid retaining a second full copy."""
     release=Path(release); bundle=load(release/'input.json.gz'); manifest=load(release/'release.json')
     require(manifest.get('schema')=='current_structure_release_v1','Unsupported current release')
+    require(bundle.get('ts_mapping_review_policy')==transition_states.POLICY,
+            'Release requires the current TS review contract')
     require(manifest['input_digest']==digest(bundle),'Current reference input changed')
     expected=tables(bundle); env=lmdb.open(str(release/'pairs.lmdb'),readonly=True,lock=False,create=False,max_dbs=8)
     try:
@@ -236,15 +213,13 @@ def read(release,*,retain_actual=True):
             metadata={k.decode():json.loads(v) for k,v in txn.cursor(db=dbs['metadata'])}
     finally:env.close()
     require(manifest['summary']==summary(bundle)==metadata['summary'],'Count/census mismatch')
-    require(metadata['transition_state_storage_schema']=='source_ts_v1','TS schema mismatch')
+    require(metadata['transition_state_storage_schema']==transition_states.SCHEMA,'TS schema mismatch')
     require(metadata.get('source_pathway_reviews')==bundle.get('source_pathway_reviews'),
             'Stored pathway reviews differ from current input')
-    if bundle.get('ts_mapping_review_policy')==ts_mapping_review.POLICY:
-        expected_coverage=ts_mapping_review.coverage(expected['pairs'],bundle['transition_states'])
-        expected_coverage.update(policy=ts_mapping_review.POLICY,current_review_required=True)
-        require(metadata.get('ts_mapping_review_policy')==ts_mapping_review.POLICY and
-                metadata.get('ts_mapping_coverage')==expected_coverage,
-                'Stored TS mapping coverage differs from input')
+    expected_coverage=transition_states.coverage(expected['pairs'],bundle['transition_states'])
+    require(metadata.get('ts_mapping_review_policy')==transition_states.POLICY and
+            metadata.get('ts_mapping_coverage')==expected_coverage,
+            'Stored TS mapping coverage differs from input')
     return bundle,actual
 
 

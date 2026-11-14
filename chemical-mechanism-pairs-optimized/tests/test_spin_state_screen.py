@@ -5,6 +5,8 @@ from __future__ import annotations
 import copy
 import csv
 import json
+import os
+import shutil
 from pathlib import Path
 import sys
 import tempfile
@@ -328,12 +330,12 @@ normal termination of xtb
         self.assertEqual(report["workers"], 2)
         self.assertTrue(report["scratch_cleanup"]["removed"])
 
-    @unittest.skipUnless(screen._OFFICIAL_CACHED_XTB.is_file(), "verified official xTB bundle not installed")
-    def test_real_official_backend_spin_effect_and_native_geometry(self):
+    @unittest.skipUnless(shutil.which(os.environ.get("SPGFN2_EXECUTABLE",screen.DEFAULT_SPGFN2_EXECUTABLE)), "spin diagnostic executable unavailable")
+    def test_real_configured_backend_spin_effect_and_native_geometry(self):
         root = Path(self.folder.name)
         manifest = request()
         original = copy.deepcopy(manifest)
-        report = screen.run_screen(manifest, root / "real", executable=screen._OFFICIAL_CACHED_XTB, timeout_s=60)
+        report = screen.run_screen(manifest, root / "real", executable=os.environ.get("SPGFN2_EXECUTABLE",screen.DEFAULT_SPGFN2_EXECUTABLE), timeout_s=60)
         self.assertTrue(report["backend_validation"]["verified"], report["backend_validation"])
         self.assertGreater(abs(report["backend_validation"]["spin_on_minus_spin_off_hartree"]), 1e-8)
         self.assertEqual(report["structures"][0]["status"], "screen_complete")

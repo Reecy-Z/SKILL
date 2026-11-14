@@ -80,7 +80,7 @@ class ProductionPairTests(unittest.TestCase):
         return pp.stage(self.endpoint_file, self.candidate_file, self.gate_file, self.out, str(self.engine), 2)
 
     def test_geometry_source_review_does_not_certify_ILP_BE(self):
-        with patch.object(reviewed_component, 'build_endpoint_be', self.be), patch.object(pp, 'run_xtb') as quantum:
+        with patch.object(reviewed_component, 'build_endpoint_be', self.be), patch.object(pp, 'run_gxtb') as quantum:
             summary = self.stage()
         self.assertEqual(summary['source_BE_count'], 2)
         self.assertEqual(summary['planned_pair_count'], 0)
@@ -91,7 +91,7 @@ class ProductionPairTests(unittest.TestCase):
         (self.out / 'endpoint_cache' / 'a').mkdir(parents=True)
         mp.save(self.out / 'endpoint_cache' / 'a' / 'result.json', {'status': 'ok', 'frozen_indices_0based': [0]})
         del self.gates['endpoints']['a']['identity_resolved']; self.write_inputs()
-        with patch.object(reviewed_component, 'build_endpoint_be') as be, patch.object(pp, 'run_xtb') as quantum:
+        with patch.object(reviewed_component, 'build_endpoint_be') as be, patch.object(pp, 'run_gxtb') as quantum:
             summary = self.stage()
         self.assertEqual(summary['planned_pair_count'], 0)
         self.assertEqual(summary['source_gate_eligible_count'], 0)
@@ -127,7 +127,7 @@ class ProductionPairTests(unittest.TestCase):
             return {'ok': True, 'status': 'ok', 'coordinates_angstrom': xyz,
                 'scc_converged': True, 'optimization_converged': True, 'frozen_verified': True,
                 'frozen_max_displacement_angstrom': 0., 'command': ['fixture'], 'energy_hartree': -1.}
-        with patch.dict(os.environ), patch.object(reviewed_component, 'build_endpoint_be', self.be), patch.object(pp, 'run_xtb', quantum):
+        with patch.dict(os.environ), patch.object(reviewed_component, 'build_endpoint_be', self.be), patch.object(pp, 'run_gxtb', quantum):
             summary = self.stage(); self.assertEqual(summary['planned_pair_count'], 1)
             plans = mp.load(self.out / 'planned_pairs.json')
             self.assertEqual(plans[0]['reaction_freeze_proofs'][0]['reaction_indices_0based'], [0, 1, 2])

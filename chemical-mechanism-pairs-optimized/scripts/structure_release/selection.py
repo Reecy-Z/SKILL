@@ -14,9 +14,7 @@ import networkx as nx
 POLICY = 'strict_tmc_be_v1'
 ALL_PATHS_POLICY = 'source_paths_with_preferences_v1'
 POLICIES = {POLICY, ALL_PATHS_POLICY}
-LEGACY_POINT_POLICY = 'literal_full_be_v1'
 MATRIX_POINT_POLICY = 'literal_matrix_v2'
-POINT_POLICIES = {LEGACY_POINT_POLICY, MATRIX_POINT_POLICY}
 _HASHER = contextvars.ContextVar('selection_source_hasher', default=None)
 
 
@@ -179,27 +177,6 @@ def physical_key(pair):
                    for side in ('reactant', 'product')])
 
 
-def physical_point_key(pair):
-    """Literal stored geometry/electronic state, independent of review wording.
-
-    Keep the existing physical_key as the full review-integrity witness. Stereo
-    descriptors cannot distinguish identical coordinates and electron models;
-    component charge/spin assignments can and therefore remain in this key.
-    """
-    points=[]
-    for side in ('reactant','product'):
-        e=pair[side]
-        point={k:e.get(k)for k in ('total_charge','multiplicity','symbols','source_tmc_be','tmc_be')}
-        point['isotopes']=e.get('isotopes',[0]*len(e['symbols']))
-        for field in ('source_coordinates_angstrom','coordinates_angstrom'):
-            point[field]=[[float(v)+0.0 for v in row]for row in e[field]] if field in e else None
-        point['component_states']=sorted(
-            [(sorted(c['atom_indices_0based']),c['total_charge'],c['multiplicity'])
-             for c in e['graph_identity']['components']])
-        points.append(point)
-    return digest(points)
-
-
 def matrix_physical_point_key(pair):
     """Exact literal points independent of optional BE descriptor metadata.
 
@@ -226,10 +203,9 @@ def matrix_physical_point_key(pair):
 
 def attach_comparisons(bundle, *, refresh_derived=False):
     by_id = {c['candidate_id']: c for c in bundle['candidates']}
-    point_policy=bundle.get('selection',{}).get('physical_point_policy',LEGACY_POINT_POLICY)
-    require(point_policy in POINT_POLICIES,'Unsupported physical point policy')
-    key_function=matrix_physical_point_key if point_policy==MATRIX_POINT_POLICY else physical_point_key
-    points_by_integrity={};points_by_legacy={}
+    point_policy=bundle.get('selection',{}).get('physical_point_policy')
+    require(point_policy == MATRIX_POINT_POLICY,'Current selection requires literal_matrix_v2')
+    points_by_integrity={};literal_points=set()
     for p in bundle['pairs']:
         c = by_id[p['pair_id']]
         expected = {side: view(p[side]) for side in ('reactant', 'product')}
@@ -239,25 +215,17 @@ def attach_comparisons(bundle, *, refresh_derived=False):
         key = physical_key(p)
         require(not c.get('physical_record_sha256') or c['physical_record_sha256'] == key, 'Stale physical identity')
         c['physical_record_sha256'] = key
-        point=key_function(p);points_by_integrity[key]=point
-        legacy_point=physical_point_key(p)
-        require(legacy_point not in points_by_legacy or points_by_legacy[legacy_point]==point,
-                'Conflicting physical point migration')
-        points_by_legacy[legacy_point]=point
-        points_by_legacy[point]=point
+        point=matrix_physical_point_key(p);points_by_integrity[key]=point
+        literal_points.add(point)
         require(refresh_derived or not c.get('physical_point_sha256') or c['physical_point_sha256']==point,
                 'Stale physical point identity')
         c['physical_point_sha256']=point
         c['qualification_status'] = 'passed'
-    # Migrate old literal duplicates whose full record was already omitted by
-    # preparation: their existing integrity witness equals a retained record.
+    # Repeated preparation retains aliases to the same current physical point.
     for c in bundle['candidates']:
         point=points_by_integrity.get(c.get('physical_record_sha256'))
-        if point is None and refresh_derived and point_policy==MATRIX_POINT_POLICY:
-            # A previous exact duplicate may have no remaining pair payload and
-            # a distinct full review checksum. Its verified legacy point equals
-            # a retained literal point; migrate that alias without phantom pairs.
-            point=points_by_legacy.get(c.get('physical_point_sha256'))
+        if point is None and c.get('physical_point_sha256') in literal_points:
+            point=c['physical_point_sha256']
         if point is not None:
             require(refresh_derived or not c.get('physical_point_sha256') or c['physical_point_sha256']==point,
                     'Stale duplicate physical point identity')
@@ -475,7 +443,7 @@ def select(bundle, *, copy_input=True):
             if a['pair_id'] is not None and a['pair_id'] not in selected:
                 review = a.get('mapping', {}).get('review')
                 if review is not None:
-                    from ts_mapping_review import ENDPOINT_FIELDS
+                    from transition_states import ENDPOINT_FIELDS
                     pair = original_pairs[a['pair_id']]
                     review['endpoint_context'] = {side: {k:copy.deepcopy(pair[side].get(k))
                         for k in ENDPOINT_FIELDS if k in pair[side]}

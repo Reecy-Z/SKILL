@@ -77,7 +77,7 @@ def request_for(e, bindings):
 
 def work(item):
     request,out,engine,timeout=item
-    from lewis_adapter import build_endpoint_be
+    from reviewed_lewis_adapter import build_endpoint_be
     from organic_be import build_organic_endpoint_be
     reqsha=digest(request);native=request['native_occurrence_id']
     scratch=Path(out)/'scratch'/f'{native}_{reqsha[:12]}'
@@ -119,7 +119,7 @@ def run(args):
     excluded_ids={x['original_structure_id'] for x in excluded}
     excluded_occ={n['occurrence_id'] for x in excluded for n in x['native_occurrences']}
     engine=Path(args.engine or DEFAULT_ENGINE_PATH).resolve()
-    helpers=[Path(__file__).resolve(),HELPERS/'lewis_adapter.py',HELPERS/'organic_be.py',HELPERS/'reviewed_lewis_adapter.py',HELPERS/'reviewed_component.py',HELPERS/'workflow_cache.py',engine,engine.parent/'ccdc_covalent_radii.json',engine.parent/'tm_nonmetal_bond_limits.json']
+    helpers=[Path(__file__).resolve(),HELPERS/'organic_be.py',HELPERS/'reviewed_lewis_adapter.py',HELPERS/'reviewed_component.py',HELPERS/'workflow_cache.py',engine,engine.parent/'ccdc_covalent_radii.json',engine.parent/'tm_nonmetal_bond_limits.json']
     from workflow_cache import solver_environment
     bindings={'file_sha256':{str(p):sha(p) for p in helpers},'threads_per_job':1,
               'solver_environment':solver_environment(),

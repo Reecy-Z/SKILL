@@ -14,9 +14,7 @@ def check_quantum(receipt, atom_count):
             for child, n in zip(children, sizes):
                 check_quantum(child, n)
             return
-        # Existing component receipts predate explicit single-atom support.
-        if receipt.get('optimization_converged') is not True:
-            raise ValueError('Missing component atom counts for non-optimization receipt')
+        raise ValueError('Component quantum receipts require explicit atom counts')
     if receipt.get('optimization_requested') is False:
         energy = receipt.get('energy_hartree')
         if not (atom_count == 1 and receipt.get('geometry_optimization_applicability') == 'single_atom'

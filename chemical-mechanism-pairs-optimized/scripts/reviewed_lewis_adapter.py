@@ -69,7 +69,7 @@ def _normalise_inputs(symbols, coordinates, charge, multiplicity):
     return syms, xyz, q, m
 
 
-def build_endpoint_be(
+def _compute_endpoint_be(
     symbols, coordinates, charge, multiplicity, workdir,
     engine_path=DEFAULT_ENGINE_PATH, timeout_s=60, *, metal_adjacency_overrides=None,
     unpaired_electrons_by_atom=None, fixed_metal_oxidation_states=None, source_model=None,
@@ -145,6 +145,22 @@ def build_endpoint_be(
     except Exception as exc:
         return _failure("adapter_failed", f"{type(exc).__name__}: {exc}", stage="adapter",
                         elapsed_s=round(time.monotonic() - started, 6))
+
+
+def build_endpoint_be(symbols, coordinates, charge, multiplicity, workdir,
+                      engine_path=DEFAULT_ENGINE_PATH, timeout_s=60, *,
+                      metal_adjacency_overrides=None, unpaired_electrons_by_atom=None,
+                      fixed_metal_oxidation_states=None, source_model=None):
+    if unpaired_electrons_by_atom or fixed_metal_oxidation_states or source_model:
+        return _compute_endpoint_be(symbols, coordinates, charge, multiplicity, workdir,
+            engine_path=engine_path, timeout_s=timeout_s,
+            metal_adjacency_overrides=metal_adjacency_overrides,
+            unpaired_electrons_by_atom=unpaired_electrons_by_atom,
+            fixed_metal_oxidation_states=fixed_metal_oxidation_states, source_model=source_model)
+    from workflow_cache import cached_lewis
+    return cached_lewis(_compute_endpoint_be, symbols, coordinates, charge, multiplicity,
+        workdir, engine_path=engine_path, timeout_s=timeout_s, helper=__file__, kind='metal',
+        metal_adjacency_overrides=metal_adjacency_overrides)
 
 
 def _load_engine(path: str):

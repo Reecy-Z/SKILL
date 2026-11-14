@@ -15,7 +15,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
-from lewis_adapter import DEFAULT_ENGINE_PATH, _load_engine, build_endpoint_be
+from reviewed_lewis_adapter import DEFAULT_ENGINE_PATH, _load_engine, build_endpoint_be
 
 FIXTURES = {
     'pd_chloride': (['Pd', 'Cl', 'Cl', 'Cl', 'Cl'],
@@ -68,7 +68,7 @@ class PortableLewisTests(unittest.TestCase):
 import json,sys,tempfile
 from pathlib import Path
 skill=Path(sys.argv[1]);sys.path.insert(0,str(skill/'scripts'))
-from lewis_adapter import DEFAULT_ENGINE_PATH,build_endpoint_be
+from reviewed_lewis_adapter import DEFAULT_ENGINE_PATH,build_endpoint_be
 fixtures=json.loads(sys.argv[2]);results={}
 assert DEFAULT_ENGINE_PATH==skill/'scripts/lewis_engine/Lewis-engine-ILP.py'
 for name,args in fixtures.items():

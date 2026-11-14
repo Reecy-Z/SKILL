@@ -403,7 +403,7 @@ def validate_native_reaction_freeze(out,native):
     assert set(native['frozen_indices_0based'])==initial|extra
 
 
-def validate(out):
+def validate_calculation_artifact(out):
     out=Path(out);env=lmdb.open(str(out/'pairs.lmdb'),readonly=True,lock=False,max_dbs=2)
     db=env.open_db(b'pairs');keys=[]
     with env.begin(db=db) as tx:

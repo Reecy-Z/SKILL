@@ -19,7 +19,7 @@ from unittest.mock import patch
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from xtb_geometry import FROZEN_TOLERANCE_ANGSTROM, run_xtb
+from gxtb_geometry import FROZEN_TOLERANCE_ANGSTROM, run_gxtb
 
 
 class XtbGeometryTests(unittest.TestCase):
@@ -29,7 +29,7 @@ class XtbGeometryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="xtb_water_test_") as folder:
             sentinel = Path(folder) / "keep_me.txt"
             sentinel.write_text("caller-owned file", encoding="utf-8")
-            result = run_xtb(symbols, coordinates, 0, 1, [0], folder, timeout_s=60)
+            result = run_gxtb(symbols, coordinates, 0, 1, [0], folder, timeout_s=60)
             self.assertTrue(result["ok"], result)
             self.assertEqual(result["status"], "optimized")
             self.assertTrue(result["scc_converged"])
@@ -55,7 +55,7 @@ class XtbGeometryTests(unittest.TestCase):
 
     def test_odd_electron_singlet_rejected_without_launch(self):
         with tempfile.TemporaryDirectory(prefix="xtb_parity_test_") as folder:
-            result = run_xtb(["H"], [[0.0, 0.0, 0.0]], 0, 1, [], folder)
+            result = run_gxtb(["H"], [[0.0, 0.0, 0.0]], 0, 1, [], folder)
             self.assertFalse(result["ok"])
             self.assertEqual(result["status"], "invalid_input")
             self.assertIn("charge/multiplicity conflict", result["error"])
@@ -66,7 +66,7 @@ class XtbGeometryTests(unittest.TestCase):
     def test_real_water_with_all_atoms_fixed(self):
         coordinates = np.array([[1.25, -0.3, 0.4], [2.45, -0.3, 0.4], [0.85, 0.85, 0.4]])
         with tempfile.TemporaryDirectory(prefix="xtb_all_fixed_test_") as folder:
-            result = run_xtb(["O", "H", "H"], coordinates, 0, 1, [0, 1, 2], folder, timeout_s=60)
+            result = run_gxtb(["O", "H", "H"], coordinates, 0, 1, [0, 1, 2], folder, timeout_s=60)
             self.assertFalse(result["ok"])
             self.assertEqual(result["status"], "no_free_atoms")
             self.assertEqual(result["movable_atom_count"], 0)
@@ -91,7 +91,7 @@ class XtbGeometryTests(unittest.TestCase):
         ])
         frozen = [0, 3, 4, 14, 16]
         with tempfile.TemporaryDirectory(prefix="xtb_rh_fixed_test_") as folder:
-            result = run_xtb(symbols, coordinates, 0, 1, frozen, folder, timeout_s=60)
+            result = run_gxtb(symbols, coordinates, 0, 1, frozen, folder, timeout_s=60)
             self.assertTrue(result["ok"], result)
             self.assertTrue(result["optimization_converged"])
             self.assertTrue(result["scc_converged"])
@@ -102,14 +102,14 @@ class XtbGeometryTests(unittest.TestCase):
 
     def test_integer_charge_required(self):
         with tempfile.TemporaryDirectory(prefix="xtb_integer_test_") as folder:
-            result = run_xtb(["H", "H"], [[0, 0, 0], [0, 0, 0.75]], 0.0, 1, [], folder)
+            result = run_gxtb(["H", "H"], [[0, 0, 0], [0, 0, 0.75]], 0.0, 1, [], folder)
             self.assertEqual(result["status"], "invalid_input")
             self.assertIn("charge must be an integer", result["error"])
 
     def test_missing_executable_is_explicit(self):
         with tempfile.TemporaryDirectory(prefix="xtb_missing_test_") as folder:
             with patch.dict(os.environ, {"GXTB_EXECUTABLE": str(Path(folder) / "missing_xtb")}):
-                result = run_xtb(["H", "H"], [[0, 0, 0], [0, 0, 0.75]], 0, 1, [], folder)
+                result = run_gxtb(["H", "H"], [[0, 0, 0], [0, 0, 0.75]], 0, 1, [], folder)
             self.assertEqual(result["status"], "missing_executable")
             self.assertFalse(result["ok"])
             self.assertIsNone(result["coordinates_angstrom"])
@@ -121,7 +121,7 @@ class XtbGeometryTests(unittest.TestCase):
             executable.write_text("#!/bin/sh\nsleep 30 &\nwait\n", encoding="utf-8")
             executable.chmod(0o700)
             with patch.dict(os.environ, {"GXTB_EXECUTABLE": str(executable)}):
-                result = run_xtb(["H", "H"], [[0, 0, 0], [0, 0, 0.75]], 0, 1, [], folder,
+                result = run_gxtb(["H", "H"], [[0, 0, 0], [0, 0, 0.75]], 0, 1, [], folder,
                                  timeout_s=0.1)
             self.assertEqual(result["status"], "timeout")
             self.assertTrue(result["timed_out"])

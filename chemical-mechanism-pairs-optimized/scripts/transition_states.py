@@ -1,18 +1,25 @@
 #!/usr/bin/env python3
-"""Read-only source-TS storage/association check; not a chemical/TS certification."""
+"""Validate native TS storage, source associations, atom maps and review coverage."""
 import argparse
-from collections import Counter
+from collections import Counter, defaultdict
+import gzip
 import hashlib
 import json
 import math
 from pathlib import Path
-import sys
-import zlib
 
 SCHEMA = 'source_ts_v1'
 PAIR_SCHEMA = 'elementary_reaction_with_source_ts_v1'
 ABSENT = {'not_reported', 'reported_without_coordinates', 'extraction_failed'}
 STATUSES = ABSENT | {'available', 'partial', 'conflicting', 'association_unresolved'}
+
+POLICY = 'ts_mapping_review_v1'
+CHECKS = ('element_isotope', 'unchanged_framework', 'reaction_center',
+          'hydrogen_parentage', 'stereochemistry', 'endpoint_order')
+ENDPOINT_FIELDS = ('symbols', 'isotopes', 'coordinates_angstrom', 'source_coordinates_angstrom',
+                   'total_charge', 'multiplicity', 'source_tmc_be', 'tmc_be')
+OUTCOMES = {'verified', 'partial', 'equivalent_atom_ambiguity', 'source_missing',
+            'association_unresolved', 'model_mismatch', 'attempt_failed'}
 
 
 def require(ok, message):
@@ -42,19 +49,123 @@ def geometry_sha(symbols, coordinates):
     return hashlib.sha256(data.encode()).hexdigest()
 
 
-def validate(manifest, pairs, transition_states):
-    require(manifest.get('schema_version') == 1 and manifest.get('storage_schema') == SCHEMA,
-            'Unsupported TS manifest schema')
-    expected_pairs = manifest.get('pairs')
-    expected_ts = manifest.get('transition_states')
-    require(isinstance(expected_pairs, dict) and set(expected_pairs) == set(pairs),
-            'Manifest/pairs key coverage mismatch')
-    require(isinstance(expected_ts, list) and all(isinstance(t, dict) for t in expected_ts),
-            'Invalid TS manifest records')
-    ids = [t.get('ts_id') for t in expected_ts]
-    require(all(nonempty(k) for k in ids) and len(ids) == len(set(ids)), 'Invalid/duplicate TS IDs')
-    require({t['ts_id']: t for t in expected_ts} == transition_states,
-            'Missing, extra or altered embedded TS records')
+def fingerprint(value):
+    payload = json.dumps(value, sort_keys=True, ensure_ascii=False,
+                         allow_nan=False, separators=(',', ':')).encode()
+    return hashlib.sha256(payload).hexdigest()
+
+
+def bindings(ts, pair, mapping):
+    """Bind native TS rows, endpoint identity/order and the reviewed permutation."""
+    keys = ENDPOINT_FIELDS
+    return {
+        'ts_sha256': fingerprint({k: ts.get(k) for k in
+            ('symbols', 'isotopes', 'coordinates_angstrom', 'state')}),
+        'endpoints_sha256': fingerprint(None if pair is None else
+            [{k: pair[side].get(k) for k in keys} for side in ('reactant', 'product')]),
+        'mapping_sha256': fingerprint({k: mapping.get(k) for k in
+            ('status', 'ts_to_reactant_0based', 'ts_to_product_0based')}),
+    }
+
+
+
+def _mapping_target(link, pair):
+    if pair is None:
+        pair = ((link.get('mapping') or {}).get('review') or {}).get('endpoint_context')
+    if pair is not None:
+        require(isinstance(pair, dict) and all(
+            isinstance(pair.get(side), dict) and isinstance(pair[side].get('symbols'), list)
+            for side in ('reactant', 'product')), 'Invalid mapping endpoint context')
+    return pair
+
+
+def _validate_review(ts, link, pair, evidence):
+    mapping = link.get('mapping') or {}
+    review = mapping.get('review')
+    require(isinstance(review, dict) and review.get('policy') == POLICY,
+            'Missing TS mapping review: ' + ts['ts_id'])
+    pair = _mapping_target(link, pair)
+    require(review.get('attempted') is True, 'TS mapping review not attempted: ' + ts['ts_id'])
+    require(review.get('bindings') == bindings(ts, pair, mapping), 'Stale TS mapping review binding')
+    outcome = review.get('outcome')
+    require(outcome in OUTCOMES, 'Invalid TS mapping review outcome')
+    for key in ('methods', 'findings'):
+        items = review.get(key)
+        require(isinstance(items, list) and items and
+                all(isinstance(x, str) and x.strip() for x in items), 'Missing review ' + key)
+    evidence(review.get('evidence'))
+    checks = review.get('checks')
+    require(isinstance(checks, dict) and set(checks) == set(CHECKS), 'Missing TS mapping checks')
+    for item in checks.values():
+        require(isinstance(item, dict) and item.get('status') in
+                {'passed', 'not_applicable', 'ambiguous', 'unavailable', 'failed'} and
+                isinstance(item.get('reason'), str) and item['reason'].strip(),
+                'Missing TS mapping check result/reason')
+    status = mapping.get('status')
+    if status == 'verified':
+        require(outcome == 'verified' and pair is not None, 'Verified review needs a resolved pair')
+        require(all(x['status'] in {'passed', 'not_applicable'} for x in checks.values()),
+                'Verified TS mapping has unchecked/failed chemistry')
+        require(ts.get('geometry_status') == 'complete', 'Verified full-pool TS must be complete')
+        for side in ('reactant', 'product'):
+            require(len(ts['symbols']) == len(pair[side]['symbols']),
+                    'Verified TS mapping must cover the entire endpoint pool')
+    else:
+        require(status in {'partial', 'unresolved'} and outcome != 'verified',
+                'Mapping/review status disagreement')
+        require(any(x['status'] in {'ambiguous', 'unavailable', 'failed'} for x in checks.values()),
+                'Incomplete TS mapping needs a specific unresolved check')
+        require(isinstance(review.get('next_action'), str) and review['next_action'].strip(),
+                'Incomplete mapping needs a next action or source exhaustion statement')
+    return outcome
+
+
+
+def coverage(pairs, transition_states):
+    states = defaultdict(set)
+    outcomes = Counter()
+    associations = Counter()
+    for ts in transition_states:
+        for link in ts.get('associations', []):
+            mapping = link.get('mapping') or {}
+            pid = link.get('pair_id')
+            if pid not in pairs:
+                continue
+            status = mapping.get('status', 'missing')
+            states[pid].add(status)
+            associations[status] += 1
+            review = mapping.get('review') or {}
+            outcomes[review.get('outcome', 'inherited_review_unrecorded')] += 1
+    return {
+        'policy': POLICY,
+        'pairs_total': len(pairs), 'pairs_with_ts': len(states),
+        'pairs_without_ts': len(pairs) - len(states),
+        'pairs_all_ts_verified': sum(s == {'verified'} for s in states.values()),
+        'pairs_with_any_verified_ts': sum('verified' in s for s in states.values()),
+        'pairs_verified_and_pending': sum('verified' in s and len(s) > 1 for s in states.values()),
+        'pairs_without_verified_ts': sum('verified' not in s for s in states.values()),
+        'pairs_partial_only': sum(s == {'partial'} for s in states.values()),
+        'association_mapping_status_counts': dict(associations),
+        'association_review_outcome_counts': dict(outcomes),
+        'basis': 'Stored review statuses; structural validation and source review are separate obligations.',
+    }
+
+
+
+def validate(bundle, *, hash_file=sha):
+    pairs = {p['pair_id']: p for p in bundle['pairs']}
+    transition_states = {t['ts_id']: t for t in bundle['transition_states']}
+    require(len(pairs) == len(bundle['pairs']), 'Duplicate pair IDs')
+    require(len(transition_states) == len(bundle['transition_states']), 'Duplicate TS IDs')
+    candidates = {c['candidate_id']: c for c in bundle['candidates']}
+    require(len(candidates) == len(bundle['candidates']), 'Duplicate candidate IDs')
+    scope = bundle.get('scoped_recovery')
+    reviewed = set(scope['reviewed_ts_ids']) if scope else set(transition_states)
+    inherited = scope.get('inherited_record_sha256', {}).get('transition_states', {}) if scope else {}
+    for tid, ts in transition_states.items():
+        if tid not in reviewed:
+            require(inherited.get(tid) == fingerprint(ts), 'Changed inherited TS outside review scope')
+    expected_pairs = {k: p.get('transition_state_storage') for k, p in pairs.items()}
     hashes = {}
 
     def evidence(items):
@@ -65,14 +176,14 @@ def validate(manifest, pairs, transition_states):
             require(path.is_absolute() and path.is_file(), 'Missing absolute source file')
             require(nonempty(item.get('locator')), 'Missing source locator')
             if str(path) not in hashes:
-                hashes[str(path)] = sha(path)
+                hashes[str(path)] = hash_file(path)
             require(hashes[str(path)] == item.get('sha256'), 'Source hash mismatch: ' + str(path))
 
     pair_links = {}
     for pid, pair in pairs.items():
         require(pair.get('record_schema') == PAIR_SCHEMA, 'Legacy/unsupported pair schema: ' + pid)
         record = pair.get('transition_state_storage')
-        require(record == expected_pairs[pid] and isinstance(record, dict), 'Missing/changed TS status: ' + pid)
+        require(isinstance(record, dict), 'Missing TS status: ' + pid)
         status, linked = record.get('status'), record.get('ts_ids')
         require(isinstance(status, str) and status in STATUSES, 'Invalid TS status: ' + pid)
         require(isinstance(linked, list) and all(nonempty(i) for i in linked) and
@@ -137,6 +248,13 @@ def validate(manifest, pairs, transition_states):
             require(role in {'selected_path', 'alternative_path', 'unresolved'}, 'Invalid TS role: ' + tid)
             require(pid is None or (isinstance(pid, str) and pid in pairs), 'Unknown associated pair: ' + tid)
             require(role != 'unresolved' or pid is None, 'Unresolved association asserts pair: ' + tid)
+            cid = link['candidate_id']
+            require(cid in candidates and candidates[cid]['paper_id'] == ts['paper_id'],
+                    'TS/candidate mismatch')
+            if pid is not None:
+                require(pairs[pid]['paper_id'] == ts['paper_id'], 'TS linked to a different paper')
+                require(role != 'selected_path' or pid == cid,
+                        'Selected TS linked to a different candidate pair')
             identity = (pid, link['candidate_id'], role)
             require(identity not in seen, 'Duplicate TS association: ' + tid)
             seen.add(identity)
@@ -144,6 +262,7 @@ def validate(manifest, pairs, transition_states):
             mapping = link.get('mapping')
             require(isinstance(mapping, dict) and mapping.get('status') in {'verified', 'partial', 'unresolved'}
                     and nonempty(mapping.get('reason')), 'Invalid TS mapping status: ' + tid)
+            target = _mapping_target(link, pairs.get(pid))
             for side in ('reactant', 'product'):
                 rows = mapping.get('ts_to_' + side + '_0based')
                 require('ts_to_' + side + '_0based' in mapping, 'Missing mapping field: ' + tid)
@@ -155,10 +274,18 @@ def validate(manifest, pairs, transition_states):
                 require(all(type(n) is int and n >= 0 for n in known) and len(known) == len(set(known)),
                         'Mapping must be injective/nonnegative: ' + tid)
                 require(mapping['status'] != 'verified' or len(known) == len(rows), 'Verified mapping has unknown rows: ' + tid)
-                if pid is not None:
-                    endpoint = pairs[pid][side]['symbols']
+                if target is not None:
+                    endpoint = target[side]['symbols']
                     require(all(n is None or (n < len(endpoint) and endpoint[n] == symbols[i])
                                 for i, n in enumerate(rows)), 'Mapping range/element mismatch: ' + tid)
+                    source_isotopes = ts.get('isotopes', [0] * len(symbols))
+                    target_isotopes = target[side].get('isotopes', [0] * len(endpoint))
+                    require(len(source_isotopes) == len(symbols) and len(target_isotopes) == len(endpoint)
+                            and all(n is None or source_isotopes[i] == target_isotopes[n]
+                                    for i, n in enumerate(rows)), 'TS mapping isotope mismatch: ' + tid)
+
+            if tid in reviewed:
+                _validate_review(ts, link, pairs.get(pid), evidence)
             if pid is not None:
                 admitted = True
                 backlinks[pid].add(tid)
@@ -174,50 +301,28 @@ def validate(manifest, pairs, transition_states):
             expected = {'available': 'complete', 'partial': 'partial', 'conflicting': 'conflicting'}[record['status']]
             require(expected in selected_status[pid], 'Status lacks matching selected-path TS: ' + pid)
     for path, original in hashes.items():
-        require(sha(path) == original, 'Source changed during validation: ' + path)
+        require(hash_file(path) == original, 'Source changed during validation: ' + path)
     return {'passed': True, 'storage_schema': SCHEMA, 'pairs_checked': len(pairs),
             'ts_records_checked': len(transition_states), 'candidate_only_ts': candidate_only,
             'pair_status_counts': dict(Counter(r['status'] for r in expected_pairs.values())),
-            'source_files_verified': len(hashes), 'chemical_or_saddle_point_certification': False}
+            'source_files_verified': len(hashes), 'chemical_or_saddle_point_certification': False,
+            'ts_mapping_coverage': coverage(pairs, bundle['transition_states'])}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--manifest', type=Path, required=True)
-    parser.add_argument('--lmdb', type=Path, required=True)
+    parser.add_argument('--input', type=Path, required=True)
+    parser.add_argument('--report', type=Path, required=True)
     args = parser.parse_args()
-    import lmdb
-    before_manifest = sha(args.manifest)
-    manifest = json.loads(args.manifest.read_text())
-    datafile = args.lmdb / 'data.mdb' if args.lmdb.is_dir() else args.lmdb
-    before_db = sha(datafile)
-    env = lmdb.open(str(args.lmdb), subdir=args.lmdb.is_dir(), readonly=True,
-                    lock=False, create=False, max_dbs=16, readahead=False)
-    try:
-        with env.begin() as txn:
-            names = {k for k, _ in txn.cursor()}
-        required = {b'pairs', b'metadata', b'reaction_labels', b'transition_states'}
-        require(names == required, 'Wrong named databases or unexpected default-DB records')
-        handles = {name: env.open_db(name, create=False) for name in required}
-        with env.begin() as txn:
-            tables = {name: {k.decode(): json.loads(zlib.decompress(v)) for k, v in txn.cursor(db=handles[name])}
-                      for name in (b'pairs', b'transition_states')}
-            label_ids = {k.decode() for k, _ in txn.cursor(db=handles[b'reaction_labels'])}
-            require(label_ids == set(tables[b'pairs']), 'Reaction-label/pair coverage mismatch')
-            value = txn.get(b'transition_state_storage_schema', db=handles[b'metadata'])
-            require(value is not None and json.loads(value) == SCHEMA, 'Missing TS metadata schema')
-        result = validate(manifest, tables[b'pairs'], tables[b'transition_states'])
-        require(sha(datafile) == before_db and sha(args.manifest) == before_manifest,
-                'LMDB or TS manifest changed during validation')
-        result.update(lmdb_data_sha256=before_db, manifest_sha256=before_manifest)
-        print(json.dumps(result))
-    finally:
-        env.close()
+    raw = args.input.read_bytes()
+    bundle = json.loads(gzip.decompress(raw) if args.input.suffix == '.gz' else raw)
+    result = validate(bundle)
+    result['input_sha256'] = hashlib.sha256(raw).hexdigest()
+    with args.report.open('x') as handle:
+        json.dump(result, handle, indent=2)
+        handle.write('\n')
+    print(json.dumps(result))
 
 
 if __name__ == '__main__':
-    try:
-        main()
-    except Exception as error:
-        print(json.dumps({'passed': False, 'error': str(error)}))
-        sys.exit(1)
+    main()

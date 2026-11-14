@@ -21,13 +21,13 @@ import sys
 import tempfile
 import time
 
-from lewis_adapter import (
+from reviewed_lewis_adapter import (
     AdapterError, DEFAULT_ENGINE_PATH, _failure, _load_engine,
     _normalise_inputs, _worker as _lewis_worker,
 )
 
 
-def build_organic_endpoint_be(
+def _compute_organic_endpoint_be(
     symbols, coordinates, charge, multiplicity, workdir,
     engine_path=DEFAULT_ENGINE_PATH, timeout_s=60,
 ) -> dict:
@@ -37,7 +37,7 @@ def build_organic_endpoint_be(
     singlets are supported by the underlying paired-lone-pair organic solver;
     multiplicity and electron parity are checked rather than silently changed.
     No transition-metal atom is allowed in this component-only API.  The result
-    has the same schema as ``lewis_adapter.build_endpoint_be`` and an empty
+    has the same schema as ``reviewed_lewis_adapter.build_endpoint_be`` and an empty
     frozen set.  CBC and the imported Lewis engine run in an isolated process
     group; timeout terminates its child solver as well.
     """
@@ -146,12 +146,11 @@ def _worker(request):
 
 
 
-_uncached_build_organic_endpoint_be = build_organic_endpoint_be
 
 def build_organic_endpoint_be(symbols, coordinates, charge, multiplicity, workdir,
                               engine_path=DEFAULT_ENGINE_PATH, timeout_s=60):
     from workflow_cache import cached_lewis
-    return cached_lewis(_uncached_build_organic_endpoint_be, symbols, coordinates,
+    return cached_lewis(_compute_organic_endpoint_be, symbols, coordinates,
                         charge, multiplicity, workdir, engine_path=engine_path,
                         timeout_s=timeout_s, helper=__file__, kind='organic')
 

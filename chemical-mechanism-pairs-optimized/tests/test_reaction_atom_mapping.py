@@ -26,7 +26,7 @@ from rdkit.Chem import AllChem
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from reaction_atom_mapping import map_reaction_atoms
-from mechanism_pairs import digest, endpoint_record, geometry_hash, validate as validate_database, validate_pair, valence_count
+from mechanism_pairs import digest, endpoint_record, geometry_hash, validate_calculation_artifact as validate_database, validate_pair, valence_count
 
 
 def molecule_endpoint(smiles: str, seed: int = 7) -> dict:

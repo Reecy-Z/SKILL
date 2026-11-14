@@ -10,7 +10,7 @@ import unittest
 import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location('source_ts', ROOT / 'scripts/validate_source_transition_states.py')
+spec = importlib.util.spec_from_file_location('source_ts', ROOT / 'scripts/transition_states.py')
 v = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(v)
 
@@ -39,20 +39,37 @@ class SourceTSContract(unittest.TestCase):
               'source': evidence,
               'state': {'total_charge': None, 'multiplicity': None,
                         'charge_origin': 'unknown', 'multiplicity_origin': 'unknown'},
-              'associations': [{'pair_id': 'P1', 'candidate_id': 'C1', 'role': 'selected_path',
+              'associations': [{'pair_id': 'P1', 'candidate_id': 'P1', 'role': 'selected_path',
                                 'evidence': [evidence], 'mapping': {
                                     'status': 'verified', 'ts_to_reactant_0based': [0, 1, 2],
                                     'ts_to_product_0based': [0, 1, 2], 'reason': 'Synthetic row IDs'}}]}
         ts['geometry_sha256'] = v.geometry_sha(ts['symbols'], ts['coordinates_angstrom'])
         self.ts = {'TS1': ts}
 
-    def manifest(self):
-        return copy.deepcopy({'schema_version': 1, 'storage_schema': v.SCHEMA,
-                              'pairs': {p: r.get('transition_state_storage') for p, r in self.pairs.items()},
-                              'transition_states': list(self.ts.values())})
+    def bundle(self):
+        pairs=[dict(row,pair_id=pid,paper_id='synthetic')for pid,row in self.pairs.items()]
+        return {'pairs':pairs,'transition_states':list(self.ts.values()),
+                'candidates':[{'candidate_id':'P1','paper_id':'synthetic'}]}
 
     def validate(self):
-        return v.validate(self.manifest(), self.pairs, self.ts)
+        # Storage fixtures explicitly supply synthetic reviews after each setup.
+        from test_ts_mapping_review import receipt
+        for ts in self.ts.values():
+            for link in ts['associations']:
+                pair=self.pairs.get(link.get('pair_id'))
+                mapping=link['mapping']
+                review=receipt(ts,link,pair)
+                if mapping['status']!='verified':
+                    review.update(outcome='partial' if mapping['status']=='partial' else 'source_missing',
+                                  next_action='Synthetic source exhausted')
+                    review['checks']['endpoint_order'].update(status='unavailable',reason='Synthetic unavailable identity')
+                if ts.get('geometry_status')!='complete' and mapping['status']=='verified':
+                    mapping['status']='partial'
+                    review.update(outcome='partial',next_action='Synthetic omitted atom pool')
+                    review['checks']['endpoint_order'].update(status='unavailable',reason='Synthetic partial pool')
+                review['bindings']=v.bindings(ts,pair,mapping)
+                mapping['review']=review
+        return v.validate(self.bundle())
 
     def test_source_geometry_and_unknown_states_are_preserved(self):
         self.assertTrue(self.validate()['passed'])
@@ -133,45 +150,32 @@ class SourceTSContract(unittest.TestCase):
                     self.validate()
 
     def test_manifest_omission_and_source_change_fail(self):
-        manifest = self.manifest()
+        bundle = self.bundle()
+        bundle['transition_states']=[]
         with self.assertRaises(ValueError):
-            v.validate(manifest, self.pairs, {})
+            v.validate(bundle)
         self.source.write_text('CHANGED SYNTHETIC SOURCE\n')
         with self.assertRaises(ValueError):
             self.validate()
 
-    def test_actual_lmdb_roundtrip_read_only_and_missing_ts_failure(self):
-        import lmdb
-        path = self.root / 'pairs.lmdb'
-        env = lmdb.open(str(path), map_size=1024*1024, max_dbs=8)
-        dbs = {name: env.open_db(name) for name in (b'pairs', b'metadata', b'reaction_labels', b'transition_states')}
-        with env.begin(write=True) as txn:
-            for key, value in self.pairs.items():
-                txn.put(key.encode(), zlib.compress(json.dumps(value).encode()), db=dbs[b'pairs'])
-                txn.put(key.encode(), zlib.compress(b'{}'), db=dbs[b'reaction_labels'])
-            for key, value in self.ts.items():
-                txn.put(key.encode(), zlib.compress(json.dumps(value).encode()), db=dbs[b'transition_states'])
-            txn.put(b'transition_state_storage_schema', json.dumps(v.SCHEMA).encode(), db=dbs[b'metadata'])
-        env.close()
-        manifest = self.root / 'source_transition_states.json'
-        manifest.write_text(json.dumps(self.manifest()))
-        cmd = [sys.executable, str(ROOT/'scripts/validate_source_transition_states.py'),
-               '--manifest', str(manifest), '--lmdb', str(path)]
-        before = v.sha(path/'data.mdb')
-        result = subprocess.run(cmd, capture_output=True, text=True)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(json.loads(result.stdout)['ts_records_checked'], 1)
-        self.assertEqual(v.sha(path/'data.mdb'), before)
-        env = lmdb.open(str(path), max_dbs=8)
-        tsdb = env.open_db(b'transition_states', create=False)
-        with env.begin(write=True) as txn:
-            txn.delete(b'TS1', db=tsdb)
-        env.close()
-        before = v.sha(path/'data.mdb')
-        result = subprocess.run(cmd, capture_output=True, text=True)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn('embedded TS', result.stdout)
-        self.assertEqual(v.sha(path/'data.mdb'), before)
+    def test_unified_cli_is_read_only_and_rejects_missing_ts(self):
+        self.validate()
+        source=self.root/'input.json'
+        source.write_text(json.dumps(self.bundle()))
+        report=self.root/'report.json'
+        command=[sys.executable,str(ROOT/'scripts/transition_states.py'),
+                 '--input',str(source),'--report',str(report)]
+        before=v.sha(source)
+        run=subprocess.run(command,capture_output=True,text=True)
+        self.assertEqual(run.returncode,0,run.stdout+run.stderr)
+        self.assertEqual(json.loads(report.read_text())['ts_records_checked'],1)
+        self.assertEqual(v.sha(source),before)
+        report.unlink()
+        data=self.bundle();data['transition_states']=[]
+        source.write_text(json.dumps(data))
+        run=subprocess.run(command,capture_output=True,text=True)
+        self.assertNotEqual(run.returncode,0)
+        self.assertFalse(report.exists())
 
 
 if __name__ == '__main__':

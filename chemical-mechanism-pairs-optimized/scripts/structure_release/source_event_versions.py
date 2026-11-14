@@ -190,16 +190,13 @@ def literal_duplicates_of_versions(bundle,mapping):
     A former literal duplicate must not reappear when its qualified numerical
     representative is archived in favour of another source-event version.
     """
-    from selection import (require,matrix_physical_point_key,physical_point_key,
-                           MATRIX_POINT_POLICY,LEGACY_POINT_POLICY)
+    from selection import require, matrix_physical_point_key
     if not mapping:return {}
-    policy=bundle['selection'].get('physical_point_policy',LEGACY_POINT_POLICY)
-    key_function=matrix_physical_point_key if policy==MATRIX_POINT_POLICY else physical_point_key
     records=bundle['selection']['source_event_versions']['qualified_versions']
     points={}
     for cid in sorted(mapping):
         pair=records[cid]['variant_pair']
-        point=key_function(pair)
+        point=matrix_physical_point_key(pair)
         candidate=next(c for c in bundle['candidates']if c['candidate_id']==cid)
         require(candidate.get('physical_point_sha256')==point,
                 'Archived source version physical point changed')

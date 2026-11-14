@@ -6,52 +6,33 @@ import json
 from pathlib import Path
 from types import ModuleType
 
-REGISTRY = {'Liu147_bound_benzoate_LX_localization_v1':
-            '017d72cb5fd5ab3b15d7c9097ae174816fa9f8aa6791009134db58f70790ee56',
-            'Lin328_atomic_Cl_counterion_spectator_v1':
-            '7859025e2c9966cf3ae3af964d074110f402f5fc7a9fb5579019e884ab6563ba',
-            'Lin513_cationic_CuII_HAA_spectator_v1':
-            '234580d32e92309f7da43e1b2b87198ea876539a71bd515e7ede52edecd671b4',
-            'Liu003_bound_carboxylate_LX_localization_v1':
-            '7d414fd1f74f16fa69152e1e359295e93314e70871b984b7ab9b7f3ad095f9ab',
-            'Liu106_anionic_FeIII_radical_addition_spectator_v1':
-            '99543a3d4f522aafff5833b9fb6080c05829ff979e6a1b4b38f1cad41ca7cb57',
-            'Liu106_anionic_FeIII_radical_addition_spectator_v2':
-            '54efb9c2432c6af9eab07e699e624867788ab134f5709c122923bdbf33fa38ae',
-            'Maseras112_Bprime_atomic_Br_spectator_v1':
-            'e706fbcbe083cf72ada53bd1772deba2c924ec38cd0d803821dfd87a9c8ca676'}
-CONTRACTS = {
-    'Liu147_bound_benzoate_LX_localization_v1': ('reviewed_bound_carboxylate_encoding', 'reviewed_bound_carboxylate_encoding_policy', 'RECOVERY::Liu::147', 'actual_carboxylate_result'),
-    'Lin328_atomic_Cl_counterion_spectator_v1': (
-        'reviewed_atomic_counterion_spectator',
-        'reviewed_atomic_counterion_spectator_policy', 'RECOVERY::Lin::328', 'actual_Cl_result'),
-    'Lin513_cationic_CuII_HAA_spectator_v1': (
-        'reviewed_cationic_HAA_spectator',
-        'reviewed_cationic_HAA_spectator_policy', 'RECOVERY::Lin::513', 'actual_spectator_result'),
-    'Liu003_bound_carboxylate_LX_localization_v1': (
-        'reviewed_bound_carboxylate_encoding',
-        'reviewed_bound_carboxylate_encoding_policy', 'RECOVERY::Liu::003', 'actual_carboxylate_result'),
-    'Liu106_anionic_FeIII_radical_addition_spectator_v1': (
-        'reviewed_anionic_radical_addition_spectator',
-        'reviewed_anionic_radical_addition_spectator_policy', 'RECOVERY::Liu::106', 'actual_spectator_result'),
-    'Liu106_anionic_FeIII_radical_addition_spectator_v2': (
-        'reviewed_anionic_radical_addition_spectator',
-        'reviewed_anionic_radical_addition_spectator_policy', 'RECOVERY::Liu::106', 'actual_spectator_result'),
-    'Maseras112_Bprime_atomic_Br_spectator_v1': (
-        'reviewed_atomic_counterion_spectator',
-        'reviewed_atomic_counterion_spectator_policy', 'RECOVERY::Maseras::112', 'actual_Br_result'),
-}
-# One native occurrence may support an active source view and an explicit
-# spectator-bearing view. This exception is fixed to the reviewed active
-# payload and source review, and grants no exemption to another association.
-MIXED_TS_ASSOCIATIONS = {
-    'Maseras112_Bprime_atomic_Br_spectator_v1': {
-        'source_label': 'TSC1', 'source_occurrence_id': '112:S26',
-        'active_candidate_id': '112:C1', 'guarded_candidate_id': '112:Bprime-C1',
-        'active_endpoint_payload_sha256': '03f8cce525ad712604e60d9f1e9282831148dae7d7c70c209e1efc07d34aa21a',
-        'source_review_sha256': 'b0dd4db68fada548ac6f973b00e75d55cff529b82ab5c62dba6d93ad7ab39a39',
-    },
-}
+_registry = json.loads((Path(__file__).with_name('source_registry.json')).read_text())['source_extension_guards']
+ABSENT_TS_STATUS_CONTRACTS = _registry['ABSENT_TS_STATUS_CONTRACTS']
+CONTRACTS = {key:tuple(value) for key,value in _registry['CONTRACTS'].items()}
+MIXED_TS_ASSOCIATIONS = _registry['MIXED_TS_ASSOCIATIONS']
+NO_TS_CONTRACTS = set(_registry['NO_TS_CONTRACTS'])
+REGISTRY = _registry['REGISTRY']
+del _registry
+
+
+from contextlib import contextmanager
+
+
+@contextmanager
+def isolated_stereo_settings():
+    """A paper checker may select RDKit stereo rules only for its own call."""
+    try:
+        from rdkit import Chem
+    except ImportError:
+        yield
+        return
+    legacy = Chem.GetUseLegacyStereoPerception()
+    non_tetrahedral = Chem.GetAllowNontetrahedralChirality()
+    try:
+        yield
+    finally:
+        Chem.SetUseLegacyStereoPerception(legacy)
+        Chem.SetAllowNontetrahedralChirality(non_tetrahedral)
 
 
 def require(ok, message):
@@ -138,18 +119,35 @@ def validate(bundle, hash_file):
         require(actual_id == local_id or actual_id.endswith('::' + local_id), 'Counterion candidate scope changed')
         require(pair['paper_id'] in (paper_scope, paper_scope.rsplit('::', 1)[-1]),
                 'Counterion paper scope changed')
-        candidates = [ts_by_id[t] for t in pair['transition_state_storage']['ts_ids']
-                      if ts_by_id[t]['source_label'] == review['native_TS']['source_label']]
-        require(len(candidates) == 1, 'Counterion source TS not uniquely linked')
-        require(candidates[0].get(ts_flag) == policy, 'Source TS lost its registered policy')
+        if policy in NO_TS_CONTRACTS or policy in ABSENT_TS_STATUS_CONTRACTS:
+            expected_status = 'not_reported'
+            if policy in ABSENT_TS_STATUS_CONTRACTS:
+                expected_status = ABSENT_TS_STATUS_CONTRACTS[policy].get(local_id)
+                require(expected_status in ('not_reported', 'reported_without_coordinates')
+                        and review.get('expected_TS_storage_status') == expected_status,
+                        'Unregistered absent-coordinate source event/status')
+            require('native_TS' in review and review['native_TS'] is None
+                    and pair['transition_state_storage']['status'] == expected_status
+                    and pair['transition_state_storage']['ts_ids'] == [],
+                    'Exact constructed endpoint contract cannot invent or hide a TS')
+            ts = None
+        else:
+            require(isinstance(review.get('native_TS'), dict),
+                    'Registered native TS contract lost its actual source TS')
+            candidates = [ts_by_id[t] for t in pair['transition_state_storage']['ts_ids']
+                          if ts_by_id[t]['source_label'] == review['native_TS']['source_label']]
+            require(len(candidates) == 1, 'Counterion source TS not uniquely linked')
+            require(candidates[0].get(ts_flag) == policy, 'Source TS lost its registered policy')
+            ts = copy.deepcopy(candidates[0])
         # Project identifiers only for the exact approved local contract. Actual
         # global arrays, states, component receipts and database remain untouched.
         current = copy.deepcopy(pair); current['pair_id'] = local_id
-        ts = copy.deepcopy(candidates[0])
-        for a in ts['associations']:
-            if a['pair_id'] == actual_id:a['pair_id'] = local_id
-            if a['candidate_id'] == actual_id:a['candidate_id'] = local_id
-        result = _guard(flag['guard_path'], REGISTRY[policy]).check(review, ts, current, receipt[receipt_key])
+        if ts is not None:
+            for a in ts['associations']:
+                if a['pair_id'] == actual_id:a['pair_id'] = local_id
+                if a['candidate_id'] == actual_id:a['candidate_id'] = local_id
+        with isolated_stereo_settings():
+            result = _guard(flag['guard_path'], REGISTRY[policy]).check(review, ts, current, receipt[receipt_key])
         require(result.get('passed') is True and result.get('policy') == policy, 'Counterion source guard failed')
         checked += 1
     return checked

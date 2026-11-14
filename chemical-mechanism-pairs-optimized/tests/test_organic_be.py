@@ -84,7 +84,7 @@ class OrganicBETests(unittest.TestCase):
     def test_radical_or_inconsistent_state_is_rejected(self):
         with tempfile.TemporaryDirectory() as scratch:
             result = build_organic_endpoint_be(["H"], [[0, 0, 0]], 0, 2, scratch)
-            self.assertEqual(result["error_code"], "unsupported_radical")
+            self.assertEqual(result["error_code"], "radical_evidence_missing")
             result = build_organic_endpoint_be(["H"], [[0, 0, 0]], 0, 1, scratch)
             self.assertEqual(result["error_code"], "state_electron_parity")
 

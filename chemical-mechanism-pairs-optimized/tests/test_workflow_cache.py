@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from workflow_cache import ContentCache, cached_xtb, file_sha, install_read_hooks, physical_request, scoped_reads
+from workflow_cache import ContentCache, cached_gxtb, file_sha, install_read_hooks, physical_request, scoped_reads
 
 
 class CacheSafetyTests(unittest.TestCase):
@@ -71,7 +71,7 @@ class CacheSafetyTests(unittest.TestCase):
                         'frozen_indices_0based':sorted(frozen),'coordinates_angstrom':coordinates,
                         'energy_hartree':-1.,'frozen_tolerance_angstrom':1e-6}
             def invoke(i, frozen=(0,)):
-                return cached_xtb(compute,['H','H'],[[0.,0.,0.],[0.,0.,.74]],0,1,frozen,
+                return cached_gxtb(compute,['H','H'],[[0.,0.,0.],[0.,0.,.74]],0,1,frozen,
                                   root/str(i),helper=helper,default_executable=str(binary))
             with mock.patch.dict(os.environ,{'CHEM_PHYSICAL_CACHE':str(root/'cache'),'GXTB_EXECUTABLE':str(binary)}):
                 with ThreadPoolExecutor(max_workers=6) as pool:
@@ -90,7 +90,7 @@ class CacheSafetyTests(unittest.TestCase):
             def failed(*args):calls.append(1);return {'ok':False,'status':'timeout'}
             with mock.patch.dict(os.environ,{'CHEM_PHYSICAL_CACHE':str(root/'cache'),'GXTB_EXECUTABLE':str(binary)}):
                 for _ in range(2):
-                    result=cached_xtb(failed,['H','H'],[[0.,0.,0.],[0.,0.,.74]],0,1,[],root/'work',
+                    result=cached_gxtb(failed,['H','H'],[[0.,0.,0.],[0.,0.,.74]],0,1,[],root/'work',
                                       helper=binary,default_executable=str(binary))
                     self.assertFalse(result['ok'])
                 self.assertEqual(len(calls),2)

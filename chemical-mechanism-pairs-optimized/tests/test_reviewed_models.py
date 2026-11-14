@@ -82,7 +82,7 @@ if __name__=='__main__' and sys.argv[1:]==['--worker']:
             endpoints=self.root/'endpoints.json';candidates=self.root/'candidates.json';gates=self.root/'gates.json';exclusions=self.root/'exclusions.json'
             endpoints.write_text('{}');exclusions.write_text('{}')
             candidate={'pair_id':'blocked-ET','source_step_class':'electron_transfer','transition_state_availability':'not_reported','reactant_ids':[],'product_ids':[]}
-            candidates.write_text(json.dumps([candidate]));gates.write_text(json.dumps({'schema_version':2,'endpoints':{},'transition_states':{},'pairs':{'blocked-ET':{'source_link_verified':True,'evidence':[self.ev],'source_elementary_step_verified':False}}}))
+            candidates.write_text(json.dumps([candidate]));gates.write_text(json.dumps({'schema_version':1,'endpoints':{},'transition_states':{},'pairs':{'blocked-ET':{'source_link_verified':True,'evidence':[self.ev],'source_elementary_step_verified':False}}}))
             result=subprocess.run([sys.executable,str(CURRENT/'production_pairs.py'),'stage','--endpoints',str(endpoints),'--candidates',str(candidates),'--gates',str(gates),'--output',str(self.root/'stage')],text=True,capture_output=True,timeout=45)
             self.assertEqual(result.returncode,0,result.stdout+result.stderr)
             rows=json.loads((self.root/'stage/source_stage_review_queue.json').read_text())

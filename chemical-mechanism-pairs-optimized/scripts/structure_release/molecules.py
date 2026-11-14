@@ -2,7 +2,7 @@
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from quantum_receipts import check_release_quantum as check_quantum
+from geometry_checks import check_quantum
 import numpy as np
 from rdkit import Chem
 
@@ -146,68 +146,26 @@ def current_qualification(records):
     This is a release check, not a numerical helper or a fresh certification of
     immutable inherited collections. Single atoms use the atomic SCC contract.
     """
-    checked=0;unknown_sizes=0;initial_checked=0;legacy_checked=0
-    def legacy_fixed_check(receipt,context,components=()):
-        # Legacy assemblies can retain real physical leaves only in this
-        # wrapper, even when the parent falsely says optimization_converged.
-        # Inspect these independently of the standardized receipt coverage.
-        nonlocal legacy_checked,unknown_sizes
-        for i,part in enumerate(receipt.get('component_records')or []):
-            if not isinstance(part,dict) or not isinstance(part.get('optimization'),dict):continue
-            child=part['optimization']
-            size=len(child.get('symbols')or child.get('coordinates_angstrom')or
-                     part.get('symbols')or part.get('coordinates_angstrom')or [])
-            if not size:
-                size=part.get('atom_count')or part.get('count')
-            if not size and i<len(components):
-                size=components[i].get('count')or components[i].get('atom_count')
-            if not child.get('component_optimizations') and not child.get('component_records'):
-                if type(size)is int and size>0:
-                    legacy_checked+=1
-                    fixed=child.get('frozen_indices_0based',[])
-                    require(size<=1 or (len(set(fixed))<size and child.get('movable_atom_count',1)!=0),
-                            'Fully fixed multiatom component is not an optimization qualification: '+context+f'/legacy{i}')
-                else:unknown_sizes+=1
-            legacy_fixed_check(child,context+f'/legacy{i}')
-        for i,child in enumerate(receipt.get('component_optimizations')or []):
-            legacy_fixed_check(child,context+f'/component{i}')
-    def leaves(receipt):
-        children=receipt.get('component_optimizations')
-        return [leaf for child in children for leaf in leaves(child)] if children is not None else [receipt]
-    def check_new_receipt_coverage(receipt,context):
-        legacy=[part.get('optimization',{}) for part in receipt.get('component_records',[])
-                if isinstance(part,dict) and isinstance(part.get('optimization'),dict)
-                and part['optimization'].get('method')=='g-xTB']
-        if not legacy:return
-        standard=[part for part in leaves(receipt)if part.get('method')=='g-xTB']
-        for original in legacy:
-            def matches(current):
-                physical=('method','energy_hartree','frozen_indices_0based','command')
-                if not all(k in current and k in original and current[k]==original[k] for k in physical):return False
-                return all(current[k]==original[k] for k in ('charge','multiplicity','coordinates_angstrom')
-                           if k in current and k in original)
-            index=next((i for i,part in enumerate(standard)if matches(part)),None)
-            require(index is not None,'New g-xTB receipt outside standard component_optimizations: '+context)
-            standard.pop(index)
+    checked=0;initial_checked=0
     def visit(receipt,size,expected,context,actual_fixed=None):
-        nonlocal checked,unknown_sizes,initial_checked
-        check_new_receipt_coverage(receipt,context)
+        nonlocal checked,initial_checked
+        require(not receipt.get('component_records'),
+                'Numerical qualification requires current component_optimizations: '+context)
         children=receipt.get('component_optimizations')
         if children is not None:
             sizes=receipt.get('component_atom_counts')
+            require(isinstance(sizes,list) and len(sizes)==len(children) and
+                    all(type(n)is int and n>0 for n in sizes) and sum(sizes)==size,
+                    'Component quantum receipts require explicit atom counts')
             offset=0
-            for i,child in enumerate(children):
-                count=(sizes[i] if sizes is not None else
-                       len(child.get('symbols')or child.get('coordinates_angstrom')or []))
-                if count:visit(child,count,{j-offset for j in expected if offset<=j<offset+count},context+f'/component{i}',
-                               None if actual_fixed is None else {j-offset for j in actual_fixed if offset<=j<offset+count})
-                else:unknown_sizes+=1
+            for i,(child,count) in enumerate(zip(children,sizes)):
+                visit(child,count,{j-offset for j in expected if offset<=j<offset+count},
+                      context+f'/component{i}',None if actual_fixed is None else
+                      {j-offset for j in actual_fixed if offset<=j<offset+count})
                 offset+=count
             return
         checked+=1
-        # Older serialized quantum summaries omit this redundant field while
-        # the endpoint retains its actual mapped fixed set. Do not interpret
-        # absence as a wholly free molecule.
+        # Endpoint fixed indices remain an independent cross-check of a receipt.
         fixed=receipt.get('frozen_indices_0based')
         if fixed is None:fixed=sorted(actual_fixed or [])
         require(size<=1 or (len(set(fixed))<size and receipt.get('movable_atom_count',1)!=0),
@@ -237,11 +195,8 @@ def current_qualification(records):
             require(len(be)<=1 or len(actual_native_fixed)<len(be),
                     'Fully fixed multiatom endpoint is not an optimization qualification')
             if endpoint_record.get('optimization'):
-                legacy_fixed_check(endpoint_record['optimization'],str(pair.get('pair_id','unknown'))+'/'+side,
-                                   endpoint_record.get('components')or [])
                 visit(endpoint_record['optimization'],len(endpoint_record['symbols']),native_expected,
                       str(pair.get('pair_id','unknown'))+'/'+side,actual_native_fixed)
-    return {'numerical_receipts_checked':checked,'legacy_component_sizes_unavailable':unknown_sizes,
-            'legacy_component_receipts_checked':legacy_checked,
+    return {'numerical_receipts_checked':checked,
             'current_gxtb_initial_union_receipts_checked':initial_checked,
             'known_fully_fixed_molecular_receipts':0}

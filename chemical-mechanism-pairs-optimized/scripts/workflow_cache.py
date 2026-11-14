@@ -253,7 +253,7 @@ def verify_quantum(payload, request):
         raise ValueError('Cached fixed coordinates do not match this request')
 
 
-def cached_xtb(compute, symbols, coordinates, charge, multiplicity, frozen, workdir,
+def cached_gxtb(compute, symbols, coordinates, charge, multiplicity, frozen, workdir,
                threads=1, timeout_s=300, optimize=True, *, helper, default_executable):
     root = os.environ.get('CHEM_PHYSICAL_CACHE')
     if not root:
@@ -315,7 +315,7 @@ def cached_lewis(compute, symbols, coordinates, charge, multiplicity, workdir,
                'total_charge': charge, 'multiplicity': multiplicity, 'kind': kind,
                'engine_sha256': file_sha(engine), 'engine_assets': assets,
                'helper_dependencies': {name:file_sha(helper.parent/name) for name in
-                                       ('lewis_adapter.py','organic_be.py')},
+                                       ('reviewed_lewis_adapter.py','organic_be.py')},
                'cache_implementation_sha256': file_sha(__file__),
                'metal_adjacency_overrides': metal_adjacency_overrides,
                'timeout_s': timeout_s, 'python_version': sys.version,

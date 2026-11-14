@@ -17,7 +17,7 @@ def source_pool(ids,results,gap=4.):
         offset+=size
     return {'symbols':symbols,'source_coordinates_angstrom':coords,'lewis_source':{'tmc_be':{'B':B.tolist(),'electron_count_mask':M.tolist()}}},offsets
 
-def center_plan(candidate,results,permutation):
+def _build_center_plan(candidate,results,permutation):
     a,ao=source_pool(candidate['reactant_ids'],results);b,bo=source_pool(candidate['product_ids'],results)
     p=np.array(permutation,int);n=len(a['symbols'])
     if len(p)!=n or sorted(p.tolist())!=list(range(n)) or [b['symbols'][i] for i in p]!=a['symbols']:raise ValueError('Invalid source permutation')
@@ -49,7 +49,6 @@ from collections import OrderedDict as _OrderedCenters
 import copy as _copy_centers
 import threading as _threading_centers
 from workflow_cache import count as _count_centers
-_uncached_center_plan = center_plan
 _center_snapshots = _OrderedCenters()
 _center_lock = _threading_centers.Lock()
 
@@ -66,7 +65,7 @@ def center_plan(candidate, results, permutation):
     key = digest({'candidate':c,'permutation':p,'actual_source_content':snapshot})
     with _center_lock:
         if key not in _center_snapshots:
-            _center_snapshots[key] = _uncached_center_plan(c, snapshot, p)
+            _center_snapshots[key] = _build_center_plan(c, snapshot, p)
             _count_centers('reaction_center_builds')
             if len(_center_snapshots) > 256:
                 _center_snapshots.popitem(last=False)

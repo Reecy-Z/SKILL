@@ -3,7 +3,7 @@
 
 The stage command never launches a quantum calculation. A generated source BE
 needs a separately bound identity review before it can enter the optimization
-plan. Legacy successful metal-only calculations are not reused by this policy.
+plan. Qualification binds the complete pair-specific source constraint set.
 """
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ from batch_resources import cleanup_calculation_intermediates
 from fragment_construction import CONSTRUCTION_PROVENANCE, validate_constructed_fragment_graph
 from reaction_freeze import source_pool, center_plan, validate_proof, checked_extra
 from reaction_atom_mapping import map_reaction_atoms
-from xtb_geometry import run_xtb
+from gxtb_geometry import run_gxtb
 from reviewed_component import build_reviewed_component
 from reviewed_lewis_adapter import DEFAULT_ENGINE_PATH as REVIEWED_ENGINE_PATH
 
@@ -193,7 +193,7 @@ def verify_spectator_mapping(candidate, sources, permutation):
 def helper_hashes(engine):
     return {'engine_sha256': mp.file_hash(engine), 'engine_assets': {name: mp.file_hash(Path(engine).parent/name) if (Path(engine).parent/name).is_file() else None for name in ('ccdc_covalent_radii.json','tm_nonmetal_bond_limits.json')}, 'workflow_cache_sha256': mp.file_hash(HERE/'workflow_cache.py'), 'production_helper_sha256': mp.file_hash(__file__),
             **{name: mp.file_hash(HERE / (name + '.py')) for name in
-               ('lewis_adapter', 'reviewed_lewis_adapter', 'reviewed_component', 'organic_be', 'fragment_construction', 'reaction_atom_mapping', 'reaction_freeze', 'xtb_geometry', 'mechanism_pairs', 'component_assembly', 'electronic_identity', 'adaptive_freeze', 'geometry_checks', 'reviewed_comparison')}}
+               ('reviewed_lewis_adapter', 'reviewed_component', 'organic_be', 'fragment_construction', 'reaction_atom_mapping', 'reaction_freeze', 'gxtb_geometry', 'mechanism_pairs', 'component_assembly', 'electronic_identity', 'adaptive_freeze', 'geometry_checks', 'reviewed_comparison')}}
 
 
 def build_source(e, receipt, out, engine, timeout, hashes):
@@ -296,10 +296,72 @@ def plan_candidate(candidate, endpoints, sources, receipt, gates, out):
     return plan
 
 
+def validate_input(endpoints):
+    """Check endpoint containers before source BE construction or numerical work."""
+    errors = []
+    absent_evidence = 0
+
+    def fail(endpoint_id, code, detail):
+        errors.append({'endpoint_id': endpoint_id, 'code': code, 'detail': detail})
+
+    if not isinstance(endpoints, dict):
+        return {'passed': False, 'errors': [{'code': 'endpoints_must_be_dictionary',
+                'detail': 'Use endpoint_id -> endpoint.'}]}
+    for endpoint_id, endpoint in endpoints.items():
+        if not isinstance(endpoint, dict) or endpoint.get('endpoint_id') != endpoint_id:
+            fail(endpoint_id, 'endpoint_id_binding', 'Dictionary key must equal endpoint.endpoint_id.')
+            continue
+        state = endpoint.get('state', {})
+        if not isinstance(state, dict):
+            fail(endpoint_id, 'state_not_dictionary', 'state must be a dictionary.')
+            continue
+        if 'evidence' not in state:
+            absent_evidence += 1
+        elif not isinstance(state['evidence'], dict):
+            fail(endpoint_id, 'state_evidence_container',
+                 'state.evidence must be a dictionary when supplied. Detailed source claims belong in source gates.')
+        assumptions = state.get('assumptions')
+        if not isinstance(assumptions, list) or any(not isinstance(item, str) for item in assumptions):
+            positions = [i for i, item in enumerate(assumptions) if not isinstance(item, str)] if isinstance(assumptions, list) else None
+            fail(endpoint_id, 'state_assumptions_must_be_strings',
+                 f'assumptions must be strings; invalid positions={positions}. Preserve details in assumption_records.')
+        charge = state.get('total_charge')
+        multiplicity = state.get('multiplicity')
+        if type(charge) is not int or type(multiplicity) is not int or multiplicity < 1:
+            fail(endpoint_id, 'explicit_integer_q_M_required', 'Explicit integer q and positive M required.')
+            continue
+        try:
+            symbols = endpoint['symbols']
+            coordinates = np.asarray(endpoint['source_coordinates_angstrom'], float)
+            source = endpoint['source']
+            if not symbols or coordinates.shape != (len(symbols), 3) or not np.isfinite(coordinates).all():
+                raise ValueError('Invalid finite all-atom Cartesian geometry.')
+            if endpoint.get('metal_count') != sum(symbol in mp.TM for symbol in symbols):
+                raise ValueError('metal_count disagrees with native symbols.')
+            if source.get('geometry_sha256') != mp.geometry_hash(symbols, coordinates):
+                raise ValueError('Ordered geometry hash differs from source binding.')
+            electrons = sum(mp.PT.GetAtomicNumber(symbol) for symbol in symbols) - charge
+            if electrons < multiplicity - 1 or (electrons - multiplicity + 1) % 2:
+                raise ValueError('q/M conflicts with the complete nuclear electron inventory.')
+            if source.get('geometry_origin') == CONSTRUCTION_PROVENANCE:
+                if source.get('source_sha256') is not None or source.get('source_name') is not None or source.get('source_path'):
+                    raise ValueError('Constructed fragment requires null PDF provenance.')
+                mp.verify_constructed_parent({**source, 'atoms': [
+                    [symbol, *row] for symbol, row in zip(symbols, coordinates.tolist())]})
+                metadata = source['construction_metadata']
+                if metadata['charge'] != charge or metadata['multiplicity'] != multiplicity:
+                    raise ValueError('Constructed specification q/M differs from selected state.')
+        except (ValueError, KeyError, TypeError, RuntimeError) as error:
+            fail(endpoint_id, 'source_geometry_or_construction_state_invalid', str(error))
+    return {'passed': not errors, 'endpoint_count': len(endpoints),
+            'absent_state_evidence_endpoint_count': absent_evidence, 'errors': errors,
+            'quantum_calculations_launched': 0}
+
+
 def stage(endpoints_path, candidates_path, gates_path, out, engine, workers=1, timeout=600, limit=0):
     out = Path(out); out.mkdir(parents=True, exist_ok=True)
     endpoints = mp.load(endpoints_path); candidates = mp.load(candidates_path); gates = mp.load(gates_path)
-    _require(gates.get('schema_version') in (1, 2), 'unsupported_gate_schema')
+    _require(type(gates.get('schema_version')) is int and gates['schema_version']==1, 'unsupported_gate_schema')
     _require(len({c['pair_id'] for c in candidates}) == len(candidates), 'duplicate_candidate_id')
     if limit:
         candidates = candidates[:limit]
@@ -312,6 +374,8 @@ def stage(endpoints_path, candidates_path, gates_path, out, engine, workers=1, t
             blocked.append({'pair_id': c['pair_id'], 'phase': 'source_gate', 'reason': str(exc)})
     eligible = [c for c in candidates if c['pair_id'] in receipts]
     used = sorted({eid for c in eligible for eid in c['reactant_ids'] + c['product_ids']})
+    preflight=validate_input({eid:endpoints[eid] for eid in used})
+    _require(preflight['passed'], 'input_preflight_failed:'+json.dumps(preflight['errors']))
     if workers<=0:
         from batch_resources import auto_worker_count
         workers=auto_worker_count(max(1,len(used)),threads=1)
@@ -354,7 +418,7 @@ def stage(endpoints_path, candidates_path, gates_path, out, engine, workers=1, t
     return manifest
 
 
-def verify_stage(out):
+def _verify_stage(out):
     manifest = mp.load(Path(out) / 'source_stage_manifest.json')
     for path, sha in manifest['input_files'].items():
         _require(mp.file_hash(path) == sha, 'staged_input_changed:' + path)
@@ -379,7 +443,7 @@ def verify_stage(out):
     return manifest, plans
 
 
-def process_variant(e, sources, plan_sha, out, engine, xtb_executable, timeout=600):
+def process_variant(e, sources, plan_sha, out, engine, gxtb_executable, timeout=600):
     base = sources[e['production_base_endpoint_id']]
     _require(base['source_input_hash'] == e['staged_source_input_hash'], 'staged_source_BE_changed')
     proof = e['reaction_freeze']; validate_proof(proof, sources)
@@ -389,8 +453,8 @@ def process_variant(e, sources, plan_sha, out, engine, xtb_executable, timeout=6
     _require(shutil.disk_usage(out).free >= 1024**3, 'disk_below_1GiB')
     cache = Path(out) / 'endpoint_cache' / e['endpoint_id'].replace(':', '_')
     token = mp.digest({'policy': POLICY, 'entry': e, 'source_input_hash': base['source_input_hash'],
-                       'plan_sha256': plan_sha, 'xtb_executable': str(Path(xtb_executable).resolve()),
-                       'xtb_sha256': mp.file_hash(xtb_executable), 'helpers': helper_hashes(engine), 'timeout': timeout})
+                       'plan_sha256': plan_sha, 'gxtb_executable': str(Path(gxtb_executable).resolve()),
+                       'xtb_sha256': mp.file_hash(gxtb_executable), 'helpers': helper_hashes(engine), 'timeout': timeout})
     path = cache / 'result.json'
     if path.exists():
         prev = mp.load(path)
@@ -407,13 +471,13 @@ def process_variant(e, sources, plan_sha, out, engine, xtb_executable, timeout=6
          'source_coordinates_angstrom': e['source_coordinates_angstrom'], 'lewis_source': before,
          'production_policy': POLICY, 'production_plan_sha256': plan_sha,
          'production_gate_receipt': e['production_gate_receipt'],
-         'xtb_executable': str(Path(xtb_executable).resolve()), 'xtb_executable_sha256': mp.file_hash(xtb_executable)}
+         'gxtb_executable': str(Path(gxtb_executable).resolve()), 'gxtb_executable_sha256': mp.file_hash(gxtb_executable)}
     for field in ('graph_identity', 'isotopes'):
         if field in e:r[field] = copy.deepcopy(e[field])
     q, m = e['state']['total_charge'], e['state']['multiplicity']
     from adaptive_freeze import optimize_preserving_bonding
     quantum, after, attempts, failure = optimize_preserving_bonding(
-        e, before, frozen, cache, engine, timeout, run_xtb, build_reviewed_component)
+        e, before, frozen, cache, engine, timeout, run_gxtb, build_reviewed_component)
     r['adaptive_freeze_attempts'] = attempts
     r['optimization'] = quantum
     r['lewis_optimized'] = after
@@ -475,7 +539,7 @@ def make_planned_pair(plan, results, out):
     return pair, None
 
 
-def export(out):
+def write_calculation_artifact(out):
     out = Path(out); manifest, plans = verify_stage(out)
     ids = {e['endpoint_id'] for p in plans for e in p['variant_entries']}
     results = {}
@@ -514,10 +578,10 @@ def export(out):
     return summary
 
 
-def validate(out):
+def validate_calculation_artifact(out):
     out = Path(out); manifest, plans = verify_stage(out)
     byid = {p['pair_id']: p for p in plans}
-    result = mp.validate(out)
+    result = mp.validate_calculation_artifact(out)
     env = lmdb.open(str(out / 'pairs.lmdb'), readonly=True, lock=False, max_dbs=2); db = env.open_db(b'pairs')
     with env.begin(db=db) as tx:
         for key, raw in tx.cursor():
@@ -532,13 +596,13 @@ def validate(out):
     return result
 
 
-def run(out, xtb_executable, workers=1, timeout=600, cleanup=True):
+def run(out, gxtb_executable, workers=1, timeout=600, cleanup=True):
     out = Path(out); manifest, plans = verify_stage(out)
     if workers<=0:
         from batch_resources import auto_worker_count
         workers=auto_worker_count(max(1,sum(len(p['variant_entries']) for p in plans)),threads=1)
-    executable = Path(xtb_executable).resolve()
-    _require(executable.is_file() and os.access(executable, os.X_OK), 'xtb_executable_missing')
+    executable = Path(gxtb_executable).resolve()
+    _require(executable.is_file() and os.access(executable, os.X_OK), 'gxtb_executable_missing')
     os.environ['GXTB_EXECUTABLE'] = str(executable)
     mp._limit_numeric_threads()
     all_sources = {}
@@ -562,10 +626,10 @@ def run(out, xtb_executable, workers=1, timeout=600, cleanup=True):
                         'status_counts': dict(counts), 'last_endpoint': e['endpoint_id'], 'last_reason': r.get('reason')}
             mp.save(out / 'progress.json', progress)
             print(json.dumps(progress), flush=True)
-    summary = export(out); summary['validation'] = validate(out)
+    summary = write_calculation_artifact(out); summary['validation'] = validate_calculation_artifact(out)
     if cleanup:
         summary['scratch_cleanup'] = cleanup_calculation_intermediates(out, endpoint_ids=[e['endpoint_id'] for e, _ in tasks])
-    summary.update(endpoint_workers=workers, threads_per_job=1, xtb_executable=str(executable), xtb_executable_sha256=mp.file_hash(executable))
+    summary.update(endpoint_workers=workers, threads_per_job=1, gxtb_executable=str(executable), gxtb_executable_sha256=mp.file_hash(executable))
     mp.save(out / 'summary.json', summary); mp.save(out / 'progress.json', {'phase': 'finished_reviewed_batch', **summary})
     return summary
 
@@ -578,19 +642,13 @@ def main():
     p.add_argument('--engine', default=str(REVIEWED_ENGINE_PATH)); p.add_argument('--workers', type=int, default=0)
     p.add_argument('--timeout', type=int, default=600); p.add_argument('--limit', type=int, default=0)
     p = sub.add_parser('run'); p.add_argument('--output', type=Path, required=True)
-    p.add_argument('--gxtb-executable', '--xtb-executable', dest='xtb_executable', default=os.environ.get('GXTB_EXECUTABLE', shutil.which('gxtb'))); p.add_argument('--workers', type=int, default=0)
+    p.add_argument('--gxtb-executable', dest='gxtb_executable', default=os.environ.get('GXTB_EXECUTABLE', shutil.which('gxtb'))); p.add_argument('--workers', type=int, default=0)
     p.add_argument('--timeout', type=int, default=600); p.add_argument('--keep-intermediates', action='store_true')
-    for name in ('export', 'validate'):
-        p = sub.add_parser(name); p.add_argument('--output', type=Path, required=True)
     args = ap.parse_args()
     if args.action == 'stage':
         result = stage(args.endpoints, args.candidates, args.gates, args.output, args.engine, args.workers, args.timeout, args.limit)
     elif args.action == 'run':
-        result = run(args.output, args.xtb_executable, args.workers, args.timeout, not args.keep_intermediates)
-    elif args.action == 'export':
-        result = export(args.output)
-    else:
-        result = validate(args.output)
+        result = run(args.output, args.gxtb_executable, args.workers, args.timeout, not args.keep_intermediates)
     print(json.dumps(result, ensure_ascii=False, indent=2), flush=True)
 
 
@@ -598,11 +656,10 @@ def main():
 # Scoped reuse never survives a verification pass or bypasses an input rehash.
 from workflow_cache import install_read_hooks, scoped_reads
 install_read_hooks(mp)
-_verify_stage_without_read_session = verify_stage
 
 def verify_stage(out):
     with scoped_reads():
-        return _verify_stage_without_read_session(out)
+        return _verify_stage(out)
 
 if __name__ == '__main__':
     main()

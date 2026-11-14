@@ -34,9 +34,7 @@ from typing import Any
 
 from batch_resources import auto_worker_count, resource_snapshot
 
-_OFFICIAL_CACHED_XTB = Path.home() / ".cache/chemical-mechanism-pairs/xtb-official-6.7.1/xtb-dist/bin/xtb"
-DEFAULT_SPGFN2_EXECUTABLE = (str(_OFFICIAL_CACHED_XTB) if _OFFICIAL_CACHED_XTB.is_file()
-                            else shutil.which("xtb") or str(Path(sys.executable).with_name("xtb")))
+DEFAULT_SPGFN2_EXECUTABLE = shutil.which("xtb") or str(Path(sys.executable).with_name("xtb"))
 HARTREE_TO_KCAL_MOL = 627.5094740631
 ACCURACY = 1.0
 ELECTRONIC_TEMPERATURE_KELVIN = 300.0

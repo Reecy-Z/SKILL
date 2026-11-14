@@ -37,14 +37,8 @@ Better clash scores or planarity alone do not justify a sign/decimal edit.
 
 ## Chemical identity and elementary edges
 
-A source-reviewed crossing/MECP evaluation is not a real transition state, even
-when a projected frequency has one negative mode. In a scoped continuation,
-an exact registered source reclassification can move a previously mis-stored
-inherited row into the literal source audit. Preserve its complete original
-payload and compressed bytes; reject the operation if any preserved pair uses
-that TS ID. Unchanged source TS, partial records and genuine TS with conflicting
-frequencies remain under the normal source-occurrence rules. The interface is
-documented in [release](release.md).
+TS source-character and occurrence rules are defined in
+[transition states](transition-states.md).
 
 Review full article/SI diagrams and model definitions against the entire all-H
 structure: ligands, substitutions, protonation, donors/hapticity and required
