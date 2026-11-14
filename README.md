@@ -6,7 +6,7 @@ A collection of reusable Codex skills. Each skill lives in its own directory wit
 
 | Skill | Features | Documentation |
 |---|---|---|
-| [chemical-mechanism-pairs-optimized](chemical-mechanism-pairs-optimized/SKILL.md) | Source review, complete pathway recovery, constrained g-xTB endpoint recovery, and LMDB releases; includes a bundled Lewis engine and reference data | [Workflow and rules](chemical-mechanism-pairs-optimized/SKILL.md) |
+| [chemical-mechanism-pairs-optimized](chemical-mechanism-pairs-optimized/SKILL.md) | Source review, complete pathway recovery, mandatory TS mapping review with coverage reports, constrained g-xTB endpoint recovery, and LMDB releases; includes a bundled Lewis engine and reference data | [Workflow and rules](chemical-mechanism-pairs-optimized/SKILL.md) |
 | [TMC-LewisGen](tmc-lewisgen/SKILL.md) | Interactive 3D views of molecules and transition-metal complexes, with automatic TMC-LewisGen solving from XYZ, covalent bond orders, directed donation arrows, structural comparisons, and HTML output | [Usage and dependencies](tmc-lewisgen/README.md) |
 
 ## Installation

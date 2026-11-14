@@ -92,7 +92,8 @@ RMSD is insufficient. Check changed and unchanged bonds, transfer-H parentage an
 stereo. Mark equivalent-atom ambiguity; uncertain chemical correspondence blocks
 admission. Apply the reviewed permutation to coordinates, both BE axes, electron
 masks, components, labels, isotope/stereo arrays and frozen atoms consistently.
-TS mapping may independently remain partial/unknown under [release](release.md).
+TS mapping review and evidenced partial/unknown dispositions follow
+[transition states](transition-states.md).
 Keep native component index sets even if their rows interleave; translation-only
 packing does not create bonds or prove an encounter geometry. Optimize real
 components independently, sum isolated energies, and preserve offsets/states.

@@ -54,6 +54,13 @@ retained without changing physical structures.
 
 ## Real TS storage: source_ts_v1
 
+Extraction and mandatory review semantics are in
+[transition states](transition-states.md). New exports declare
+`ts_mapping_review_policy=ts_mapping_review_v1`, store `mapping.review` per
+association, and publish `ts_mapping_coverage` in metadata. Scoped imports apply
+this requirement to `reviewed_ts_ids` and verify inherited record hashes.
+Legacy readback preserves the original validation contract.
+
 Store every actually extracted TS occurrence within scope, including candidate-only,
 partial and conflicting records. No generated/interpolated/completed/optimized TS;
 a sketch, energy or absent file is not Cartesian geometry. Keep original source
@@ -90,7 +97,8 @@ Each TS record contains:
 - mapping:{status,ts_to_reactant_0based,ts_to_product_0based,reason} per association.
   Verified maps are injective/element-preserving native TS-row→common-endpoint
   arrays; partial maps use null entries, unresolved maps use null arrays. A full
-  TS covers the complete pool; the narrow spectator exception stays truthful.
+  TS covers the complete pool. New verified reviews require complete full-pool
+  maps. Active-only maps with omitted spectators remain partial.
 
 ## Commands and validation
 

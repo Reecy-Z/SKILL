@@ -15,6 +15,7 @@ for key in ('OMP_NUM_THREADS','OPENBLAS_NUM_THREADS','MKL_NUM_THREADS','NUMEXPR_
 import lmdb
 import molecules
 import selection
+import ts_mapping_review
 
 SCRIPTS=Path(__file__).resolve().parent.parent
 DBS=('pairs','transition_states','reaction_labels')
@@ -161,6 +162,7 @@ def check(bundle):
         a=ts_check.validate(ts_manifest,t['pairs'],t['transition_states'])
         b=label_check.validate(bundle['reaction_labels'],list(candidates))
         selection_proof=selection.validate_selection(bundle, hash_file=cached_hash)
+        ts_coverage=ts_mapping_review.validate_bundle(bundle,ts_mapping_review.source_evidence)
         pathway_count=pathway_review_check(bundle,cached_hash)
         from source_extension_guards import validate as validate_source_extensions
         extension_count=validate_source_extensions(bundle,cached_hash)
@@ -168,7 +170,7 @@ def check(bundle):
     for path,h in source_hashes.items():require(file_hash(path)==h,'Source changed during validation')
     return {'molecular_invariants':True,'molecular_details':molecular_details,
             'current_geometry_qualification':qualification_details,
-            'TS':a,'labels':b,'selection':selection_proof,'unique_source_files':len(source_hashes),
+            'TS':a,'ts_mapping_coverage':ts_coverage,'labels':b,'selection':selection_proof,'unique_source_files':len(source_hashes),
             'registered_source_extensions_checked':extension_count,
             'source_pathway_reviews_stored':pathway_count}
 
@@ -181,6 +183,9 @@ def write(bundle,output,*,copy_input=True,input_compression_level=9):
         pair.setdefault('record_schema','elementary_reaction_with_source_ts_v1')
     output=Path(output)
     require(not output.exists() and not output.is_symlink(),'Output must be a new directory')
+    bundle['ts_mapping_review_policy']=ts_mapping_review.POLICY
+    ts_coverage=ts_mapping_review.validate_bundle(
+        bundle,ts_mapping_review.source_evidence,require_current=True)
     t=tables(bundle); counts=summary(bundle)
     require(bundle.get('selection',{}).get('policy') in selection.POLICIES, 'Prepare strict selection with prepare_selection.py before export')
     require(set(bundle['selection'].get('result',{}).get('selected_candidate_ids',[]))==set(t['pairs']), 'Missing/stale selection result')
@@ -194,7 +199,9 @@ def write(bundle,output,*,copy_input=True,input_compression_level=9):
         with env.begin(write=True) as txn:
             for name,rows in t.items():
                 for key,value in rows.items():txn.put(key.encode(),zlib.compress(encode(value)),db=dbs[name])
-            metadata={'summary':counts,'transition_state_storage_schema':'source_ts_v1'}
+            metadata={'summary':counts,'transition_state_storage_schema':'source_ts_v1',
+                      'ts_mapping_review_policy':ts_mapping_review.POLICY,
+                      'ts_mapping_coverage':ts_coverage}
             if 'source_pathway_reviews'in bundle:metadata['source_pathway_reviews']=bundle['source_pathway_reviews']
             for key,value in metadata.items():
                 txn.put(key.encode(),encode(value),db=dbs['metadata'])
@@ -232,6 +239,12 @@ def read(release,*,retain_actual=True):
     require(metadata['transition_state_storage_schema']=='source_ts_v1','TS schema mismatch')
     require(metadata.get('source_pathway_reviews')==bundle.get('source_pathway_reviews'),
             'Stored pathway reviews differ from current input')
+    if bundle.get('ts_mapping_review_policy')==ts_mapping_review.POLICY:
+        expected_coverage=ts_mapping_review.coverage(expected['pairs'],bundle['transition_states'])
+        expected_coverage.update(policy=ts_mapping_review.POLICY,current_review_required=True)
+        require(metadata.get('ts_mapping_review_policy')==ts_mapping_review.POLICY and
+                metadata.get('ts_mapping_coverage')==expected_coverage,
+                'Stored TS mapping coverage differs from input')
     return bundle,actual
 
 

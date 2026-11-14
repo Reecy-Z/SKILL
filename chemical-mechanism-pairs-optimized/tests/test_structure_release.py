@@ -394,6 +394,13 @@ class DirectRelease(unittest.TestCase):
         ev={'path':item['path'],'sha256':item['sha256'],'locator':'synthetic census','claim':'fixture only'}
         b['selection']={'policy':selection.POLICY,'census_candidate_ids':[c['candidate_id']for c in b['candidates']],
                         'census_evidence':[ev],'decisions':[]}
+        # Explicit synthetic review receipts for the current export contract.
+        from test_ts_mapping_review import receipt
+        pairs={p['pair_id']:p for p in b['pairs']}
+        for ts in b['transition_states']:
+            for link in ts['associations']:
+                pair=pairs.get(link.get('pair_id'))
+                link['mapping']['review']=receipt(ts,link,pair)
         prepared,_=selection.select(b);b.clear();b.update(prepared)
     def test_no_automatic_or_recursive_validation(self):
         with patch.object(core,'check',side_effect=AssertionError('Repeated science')):

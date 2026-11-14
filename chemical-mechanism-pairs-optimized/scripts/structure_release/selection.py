@@ -459,6 +459,7 @@ def select(bundle, *, copy_input=True):
     source_event_versions.attach(result)
     for row in result['pairs']+result['candidates']:row.pop('path_preference',None)
     selected, report = evaluate(result)
+    original_pairs = {p['pair_id']:p for p in result['pairs']}
     result['pairs'] = [p for p in result['pairs'] if p['pair_id'] in selected]
     for c in result['candidates']:
         cid = c['candidate_id']
@@ -472,6 +473,13 @@ def select(bundle, *, copy_input=True):
     for ts in result['transition_states']:
         for a in ts['associations']:
             if a['pair_id'] is not None and a['pair_id'] not in selected:
+                review = a.get('mapping', {}).get('review')
+                if review is not None:
+                    from ts_mapping_review import ENDPOINT_FIELDS
+                    pair = original_pairs[a['pair_id']]
+                    review['endpoint_context'] = {side: {k:copy.deepcopy(pair[side].get(k))
+                        for k in ENDPOINT_FIELDS if k in pair[side]}
+                        for side in ('reactant','product')}
                 a['pair_id'] = None
                 if a['role'] == 'selected_path':
                     a['role'] = 'alternative_path'

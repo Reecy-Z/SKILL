@@ -18,6 +18,7 @@ not additional admission rules. Explicit user instructions take precedence.
 | Missing R/P construction and provenance | [Endpoints](references/endpoints.md) |
 | Complete pathways, strict graph filtering and dominance receipts | [Selection](references/selection.md) |
 | Broad/fine labels, uncertainty and taxonomy | [Labels](references/labels.md) |
+| TS extraction, source association, atom mapping review and coverage | [Transition states](references/transition-states.md) |
 | Production inputs, TS storage and final release commands | [Release](references/release.md) |
 
 Read workflow and sources for a new paper, then only the references needed for

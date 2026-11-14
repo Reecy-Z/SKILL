@@ -278,6 +278,8 @@ def check(bundle):
     anchor_count=version_review.check_inherited_records(delta,
         {cid:p for cid,p in all_rows['pairs'].items()if cid not in ids},
         {cid:c for cid,c in all_rows['candidates'].items()if cid not in ids},proof)
+    if 'ts_mapping_review_policy' in bundle:
+        delta['ts_mapping_review_policy']=bundle['ts_mapping_review_policy']
     new_proofs=core.check(delta)
     for paper_key,overlay in recipe['paper_selection'].items():
         expected={p['pair_id']for p in delta['pairs']if p['paper_id']=='RECOVERY::'+paper_key.replace(':','::')}

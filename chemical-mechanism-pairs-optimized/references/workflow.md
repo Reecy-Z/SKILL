@@ -22,9 +22,11 @@ full paper analysis. On stop cancel only owned work and preserve resumable state
    [sources](sources.md). Keep the complete candidate census, not only easy pairs.
 2. Establish [models](models.md), construct missing [endpoints](endpoints.md) where
    justified, map full pools, and qualify geometry under [geometry](geometry.md).
-3. Annotate [labels](labels.md), ordered pathways and all candidate dispositions.
+3. Extract and review every current-scope TS and attempt TS→R/P mapping under
+   [transition states](transition-states.md). Resolve each attempt disposition.
+4. Annotate [labels](labels.md), ordered pathways and all candidate dispositions.
    Apply [selection](selection.md); retain alternative real TS as audit records.
-4. Use the [release interface](release.md), then perform one independent final
+5. Use the [release interface](release.md), then perform one independent final
    readback of the chosen paper/collection release in a fresh process.
 
 Continue all feasible authorized work within the selected scope. Source limits,
@@ -57,7 +59,8 @@ current numerical failures; preserve every real old attempt without replaying
 unchanged successful physics.
 
 A result needs scope, start/end times, actual output and validation path, candidate,
-pair and TS counts, endpoint origins, label statuses and nonadmission reasons.
+pair and TS counts, [TS mapping coverage](transition-states.md#publication-and-coverage),
+endpoint origins, label statuses and nonadmission reasons.
 For pathways use the coverage definitions in selection. Detailed phase timing is
 only for requested benchmarks (`scripts/paper_timing.py`); never sum overlapping wall times as batch time.
 Keep source evidence, receipts, failures and actual selected keys. Close owned
