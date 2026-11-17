@@ -1,0 +1,4 @@
+interface:
+  display_name: "Gaussian–xtb 过渡态计算"
+  short_description: "Run and verify Gaussian–xtb transition states and IRC"
+  default_prompt: "Use $gaussian-xtb-ts to run a local Gaussian–xtb transition-state, frequency, and IRC calculation."
