@@ -1,0 +1,4 @@
+interface:
+  display_name: "Editable Lewis Structures and Transition States"
+  short_description: "Draw editable structures and TS schemes for journals and talks"
+  default_prompt: "Use $tmc-lewis-pptx to draw this complex or transition state for my target journal or presentation."

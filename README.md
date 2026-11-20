@@ -8,6 +8,7 @@ A collection of reusable Codex skills. Each skill lives in its own directory wit
 |---|---|---|
 | [chemical-mechanism-pairs-optimized](chemical-mechanism-pairs-optimized/SKILL.md) | Source review, complete pathway recovery, mandatory TS mapping review with coverage reports, constrained g-xTB endpoint recovery, and LMDB releases; includes a bundled Lewis engine and reference data | [Workflow and rules](chemical-mechanism-pairs-optimized/SKILL.md) |
 | [gaussian-xtb-ts](gaussian-xtb-ts/SKILL.md) | Run Gaussian transition-state optimization, frequencies, two-sided IRC and endpoint checks with GFN1-xTB or GFN2-xTB through the external interface | [Setup and example](gaussian-xtb-ts/SKILL.md) |
+| [tmc-lewis-pptx](tmc-lewis-pptx/SKILL.md) | Draw editable Lewis structures, metal complexes and transition states in PowerPoint. Export vector PDFs and journal-specific ChemDraw files. | [Drawing rules and input formats](tmc-lewis-pptx/references/input.md) |
 | [TMC-LewisGen](tmc-lewisgen/SKILL.md) | Interactive 3D views of molecules and transition-metal complexes, with automatic TMC-LewisGen solving from XYZ, covalent bond orders, directed donation arrows, structural comparisons, and HTML output | [Usage and dependencies](tmc-lewisgen/README.md) |
 
 ## Installation
@@ -73,6 +74,13 @@ SKILL/
 │   ├── assets/
 │   ├── references/
 │   └── scripts/
+├── tmc-lewis-pptx/
+│   ├── SKILL.md
+│   ├── agents/
+│   ├── examples/
+│   ├── references/
+│   ├── scripts/
+│   └── tests/
 └── tmc-lewisgen/
     ├── SKILL.md
     ├── README.md

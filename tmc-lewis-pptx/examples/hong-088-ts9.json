@@ -1,0 +1,413 @@
+{
+  "title": "TS9 (triplet) — Hydrogen-atom transfer",
+  "doi": "10.1021/jacs.8b09613",
+  "atoms": [
+    "Fe",
+    "O",
+    "S",
+    "H",
+    "C",
+    "C",
+    "C",
+    "O",
+    "C",
+    "O",
+    "C",
+    "C",
+    "C",
+    "N",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "N",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "N",
+    "C",
+    "C",
+    "C",
+    "C",
+    "C",
+    "N",
+    "C"
+  ],
+  "bonds": [
+    {
+      "a": 4,
+      "b": 5,
+      "kind": "single"
+    },
+    {
+      "a": 5,
+      "b": 6,
+      "kind": "single"
+    },
+    {
+      "a": 6,
+      "b": 7,
+      "kind": "single"
+    },
+    {
+      "a": 7,
+      "b": 8,
+      "kind": "single"
+    },
+    {
+      "a": 8,
+      "b": 4,
+      "kind": "single"
+    },
+    {
+      "a": 10,
+      "b": 11,
+      "kind": "single"
+    },
+    {
+      "a": 11,
+      "b": 12,
+      "kind": "double"
+    },
+    {
+      "a": 12,
+      "b": 13,
+      "kind": "single"
+    },
+    {
+      "a": 13,
+      "b": 14,
+      "kind": "single"
+    },
+    {
+      "a": 14,
+      "b": 10,
+      "kind": "double"
+    },
+    {
+      "a": 16,
+      "b": 17,
+      "kind": "single"
+    },
+    {
+      "a": 17,
+      "b": 18,
+      "kind": "double"
+    },
+    {
+      "a": 18,
+      "b": 19,
+      "kind": "single"
+    },
+    {
+      "a": 19,
+      "b": 20,
+      "kind": "double"
+    },
+    {
+      "a": 20,
+      "b": 16,
+      "kind": "single"
+    },
+    {
+      "a": 22,
+      "b": 23,
+      "kind": "single"
+    },
+    {
+      "a": 23,
+      "b": 24,
+      "kind": "double"
+    },
+    {
+      "a": 24,
+      "b": 25,
+      "kind": "single"
+    },
+    {
+      "a": 25,
+      "b": 26,
+      "kind": "single"
+    },
+    {
+      "a": 26,
+      "b": 22,
+      "kind": "single"
+    },
+    {
+      "a": 28,
+      "b": 29,
+      "kind": "single"
+    },
+    {
+      "a": 29,
+      "b": 30,
+      "kind": "double"
+    },
+    {
+      "a": 30,
+      "b": 31,
+      "kind": "single"
+    },
+    {
+      "a": 31,
+      "b": 32,
+      "kind": "single"
+    },
+    {
+      "a": 32,
+      "b": 28,
+      "kind": "double"
+    },
+    {
+      "a": 12,
+      "b": 15,
+      "kind": "single"
+    },
+    {
+      "a": 15,
+      "b": 16,
+      "kind": "double"
+    },
+    {
+      "a": 19,
+      "b": 21,
+      "kind": "single"
+    },
+    {
+      "a": 21,
+      "b": 22,
+      "kind": "double"
+    },
+    {
+      "a": 25,
+      "b": 27,
+      "kind": "double"
+    },
+    {
+      "a": 27,
+      "b": 28,
+      "kind": "single"
+    },
+    {
+      "a": 31,
+      "b": 33,
+      "kind": "double"
+    },
+    {
+      "a": 33,
+      "b": 14,
+      "kind": "single"
+    },
+    {
+      "a": 8,
+      "b": 9,
+      "kind": "double"
+    }
+  ],
+  "depiction": {
+    "positions": {
+      "0": [
+        0.0,
+        0.0
+      ],
+      "1": [
+        0,
+        -1.83
+      ],
+      "2": [
+        -1.88,
+        2.63
+      ],
+      "3": [
+        -0.72,
+        2.03
+      ],
+      "4": [
+        0.45614,
+        1.6684210000000002
+      ],
+      "5": [
+        0.0,
+        2.282456
+      ],
+      "6": [
+        0.45614,
+        2.9491229999999997
+      ],
+      "7": [
+        1.192982,
+        2.721053
+      ],
+      "8": [
+        1.210526,
+        1.931579
+      ],
+      "9": [
+        1.877193,
+        1.492982
+      ],
+      "10": [
+        -2.125,
+        1.016875
+      ],
+      "11": [
+        -1.475,
+        1.331125
+      ],
+      "12": [
+        -0.675,
+        1.062125
+      ],
+      "13": [
+        -0.875,
+        0.548125
+      ],
+      "14": [
+        -1.75,
+        0.57125
+      ],
+      "15": [
+        0.2,
+        1.239
+      ],
+      "16": [
+        0.9,
+        1.0005
+      ],
+      "17": [
+        1.525,
+        1.166125
+      ],
+      "18": [
+        2.15,
+        0.78175
+      ],
+      "19": [
+        1.775,
+        0.352375
+      ],
+      "20": [
+        1.0,
+        0.445
+      ],
+      "21": [
+        2.15,
+        -0.09325
+      ],
+      "22": [
+        1.775,
+        -0.522625
+      ],
+      "23": [
+        2.15,
+        -0.91825
+      ],
+      "24": [
+        1.525,
+        -1.258875
+      ],
+      "25": [
+        0.775,
+        -0.992625
+      ],
+      "26": [
+        0.875,
+        -0.498125
+      ],
+      "27": [
+        0.18,
+        -1.175
+      ],
+      "28": [
+        -0.825,
+        -0.904625
+      ],
+      "29": [
+        -1.475,
+        -1.093875
+      ],
+      "30": [
+        -2.225,
+        -0.677625
+      ],
+      "31": [
+        -1.8,
+        -0.326
+      ],
+      "32": [
+        -0.975,
+        -0.396375
+      ],
+      "33": [
+        -2.175,
+        0.119625
+      ]
+    },
+    "labels": {
+      "2": "PhS",
+      "1": "OMe"
+    },
+    "transition_state": true,
+    "contacts": [
+      {
+        "a": 2,
+        "b": 3,
+        "style": "dashed"
+      },
+      {
+        "a": 3,
+        "b": 4,
+        "style": "dashed"
+      },
+      {
+        "a": 0,
+        "b": 4,
+        "style": "solid-dashed"
+      }
+    ],
+    "coordination_lines": [
+      {
+        "a": 0,
+        "b": 1
+      },
+      {
+        "a": 0,
+        "b": 13
+      },
+      {
+        "a": 0,
+        "b": 20
+      },
+      {
+        "a": 0,
+        "b": 26
+      },
+      {
+        "a": 0,
+        "b": 32
+      }
+    ],
+    "caption": "TS9 (triplet)",
+    "front_bonds": [
+      [
+        27,
+        28
+      ]
+    ]
+  },
+  "source": {
+    "doi": "10.1021/jacs.8b09613",
+    "figure": "Figure 5",
+    "physical_pdf_page": 4,
+    "printed_page": 16405,
+    "column": "OMe",
+    "structure": "TS9 (triplet) — Hydrogen-atom transfer",
+    "scope": "Source schematic redraw. Partial strokes and axial/equatorial plain contacts preserve the source drawing conventions; no localized charges or numerical partial bond orders assigned."
+  },
+  "source_notes": "Chen et al., JACS 2018, DOI 10.1021/jacs.8b09613. Figure 5, p. 16405, OMe column, TS9 (triplet). SI ja8b09613_si_004.pdf, S128–S129, contains the 65-atom coordinates. The source indices include Fe1, axial O2, carbene C43, transferring H46 and S52. PhS and OMe are display abbreviations. Pinning preserves the porphyrin projection shared by TS9, TS11 and TS12. The lower porphyrin rim passes in front of the axial Fe–OMe line. Dashed and paired strokes reproduce the source convention. Numerical axial bond orders and localized formal charges are unspecified."
+}
